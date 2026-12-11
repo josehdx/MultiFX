@@ -1,0 +1,54 @@
+# MultiFX ESP32-S3 Firmware Audit Rules (Canonical Source of Truth)
+
+This file defines the unified audit rules for `/Users/jose/Documents/Git/MultiFX` and pairs with `/Users/jose/Documents/Git/MultiFX/HARDWARE_REF.md` (verified against `T_Display_S3.pdf` and `platformio.ini`).
+Both files are consumed directly by all three audit workflows:
+1. Automated 13-stage local Python/Bash runner (`run_full_audit.sh` + `run_stage.py` -> logs in `MultiFX_audit_logs/logs_pipeline/`)
+2. Manual local Aider CLI (`aider_stages/run_aider_stage.sh` + `.aider.conf.yml` -> logs in `MultiFX_audit_logs/logs_aider/`)
+3. Cloud agentic audits (`AI_cloud_prompt.md` / Claude Code via `CLAUDE.md` -> logs in `MultiFX_audit_logs/logs_cloud/`)
+
+---
+
+## 1. Hard Scope & Mode Constraints
+1. **READ-ONLY AUDIT:** Do NOT edit, write, create, or delete any repository files during an audit pass. Report findings and minimal fixes in output text only.
+2. **TARGET HARDWARE ONLY:** Audit ONLY code compiled and executed for the **LilyGO T-Display-S3 (`ESP32-S3R8`, `-D TARGET_LILYGO`, `[env:lilygo-t-display-s3]`)**. Explicitly ignore `[env:bpi-leaf-s3]`, `TARGET_BANANA`, `src/hardware/BananaHardware.h`, and third-party `lib/esp-dsp/` internals.
+3. **LIVE-RIG PRIORITY:** Focus strictly on real bugs that can crash, freeze, watchdog-reset, break hardware power/backlight/audio behavior, or corrupt audio/memory while playing live on stage. Do not report code style issues, minor parameter zipper noise, or speculative risks without a concrete trigger path.
+
+---
+
+## 2. Zero-Hallucination & Proof Standard
+1. **Direct Verification Only:** Never cite a file path, symbol name, line number, FreeRTOS handle, or GPIO pin from memory. Every claim must come directly from source files inspected in the active session and `HARDWARE_REF.md`.
+2. **Line Citations vs. Symbol Citations:**
+   - When source lines are prefixed with `L0001:` (e.g., `run_stage.py` or direct file reads), cite exact `file:Lstart-Lend` ranges plus a verbatim code quote.
+   - When a tool provides unnumbered source files (e.g., Aider `--read`), cite the exact **file path + class/function symbol name + verbatim 3–8 line code quote** instead of guessing line numbers.
+3. **Full Context Proof:** Before reporting a bug, verify the execution context (core pinning, task priority, ISR/critical-section/cache state, locks held, caller/callee) and schematic behavior in `HARDWARE_REF.md` to confirm the path is reachable in `TARGET_LILYGO`.
+4. **No Guessing:** If a cross-file caller/callee is not visible in the current stage and cannot be verified, mark it `UNVERIFIED — NEEDS CROSS-FILE CHECK` rather than claiming a confirmed crash.
+
+---
+
+## 3. Target ESP32-S3 Live-Rig Failure Modes
+- **Memory & Cache Panics:** `LoadProhibited`, `StoreProhibited`, `LoadStoreAlignment` (e.g., unaligned `esp-dsp` SIMD buffers), stack/heap out-of-bounds reads/writes, unchecked `ps_malloc`/`malloc`/`heap_caps_malloc` `nullptr`, live-loop heap fragmentation, or `Cache disabled but cached memory region accessed` (flash/NVS/FATFS writes while ISRs or Core 0 DSP touch flash).
+- **Concurrency & Watchdogs:** Cross-core TOCTOU / UAF / non-atomic pointer or multi-field struct swaps, spinlocks held across blocking/SPI/I2S/flash calls, `Interrupt wdt`, `Task wdt` (`IDLE0`/`IDLE1` starvation), or unbounded DSP park/wait deadlocks.
+- **Hardware, Power Rails & Peripherals (Cross-Check `HARDWARE_REF.md`):** Reserved ESP32-S3R8 Flash/Octal-PSRAM `GPIO 26–37` collisions; power-rail / backlight control mismatches between `GPIO 15` (`PWR_EN`, diode-ORed with USB `VBUS` into `Q1` -> `Q2`/`Q3`) and `GPIO 38` (`ESP_LCD_BLK` -> `AW9364DNR` `EN`); reading `BAT_ADC` (`GPIO 4`) while `GPIO 15` is `LOW` on battery; runtime `Serial0` UART0 re-activation colliding with active I2S `MCLK`/`BCLK` (`GPIO 43`/`44`); I2S DMA error/resume deadlocks; and NimBLE / TinyUSB / `TFT_eSPI` bus or callback races.
+
+---
+
+## 4. Severity Classification
+Sort all confirmed findings strictly by severity:
+- **`P0-Crash`** — Deterministic or triggerable panic/abort (`Guru Meditation Error`, OOB write, `nullptr` dereference, alignment fault, cache-disabled flash access, heap corruption).
+- **`P1-Freeze`** — Deadlock, infinite spin, `Task wdt` / `Interrupt wdt` reset, permanent DSP mute/park hang, or failed wake/I2S/display resume.
+- **`P2-Risk`** — Real race condition, schematic/power-rail control bug (e.g., broken USB backlight blanking or uninitialized panel after `V3V` rail cut), audio/state corruption, or edge-case resource leak with a concrete live-rig trigger path.
+
+---
+
+## 5. Known Safe-Behavior & False-Positive Registry (FP-01 through FP-06)
+
+Do **NOT** flag any intentional behavior below as a bug unless you prove the specific failure mode in the right-hand column:
+
+| ID | Subsystem | Intended Safe Behavior (DO NOT FLAG) | ONLY Flag If You Prove This Specific Failure Mode |
+| :--- | :--- | :--- | :--- |
+| **FP-01** | Power / Standby / Screen-Off | **2-Minute Inactivity Standby Timer:** Triggering `goToLightSleep()` / `turnScreenOff()` (blanking display, parking DSP/LUT tasks, tearing down I2S, pausing ADC) after `LIGHT_SLEEP_TIMEOUT` (`120000 ms` / 120 s) of inactivity is **intentional**. | Calling sleep/standby from an ISR or while holding a shared SPI/I2C mutex; toggling `GPIO 15` (`PWR_EN`) instead of `GPIO 38` (`ESP_LCD_BLK`) so the backlight stays ON under USB `VBUS` or `V3V` cuts LCD power on battery without proper ST7789/`GPIO 38` wake restore (see `HARDWARE_REF.md` §2); failing to re-enable I2S DMA on wake; or timer overflow/wrap while playing. |
+| **FP-02** | Dual-Board Macros & Non-Touch Pin Map | **Banana Pi Conditionals & Mode 0 Non-Touch I2S Pin Map:** Unused `#ifdef TARGET_BANANA` / `BananaHardware.h` code, AND Mode 0 I2S routing on non-touch T-Display-S3 (`GPIO 43=MCLK`, `44=BCLK` after `Serial0.end()`, `18=WS`, `17=DIN`, `21=DOUT`; see `HARDWARE_REF.md` §3) are **intentional**. | A leaked Banana Pi GPIO compiled into `TARGET_LILYGO`; any use of reserved Flash/Octal-PSRAM `GPIO 26–37`; runtime code re-enabling `Serial0` UART0 on `GPIO 43/44` while Mode 0 I2S is active; or enabling a touch driver on `GPIO 16/17/18/21` alongside I2S. |
+| **FP-03** | Real-Time Audio Loop & Core Pinning | **Core 0 Priority-20 Blocking Audio Task + Intentional DSP Parking:** `AudioDSPTask` is intentionally pinned to **Core 0 at Priority 20** (`SystemBootloader.h:116`) blocking on `i2s_channel_read`/`i2s_channel_write` DMA semaphores without `vTaskDelay`, while `LUTUpdateTask`, `USB_MSC_Task`, NimBLE/BT (`CONFIG_BT_NIMBLE_PINNED_TO_CORE=1`, `CONFIG_BT_CTRL_PINNED_TO_CORE=1`), and Arduino `loop()` run on **Core 1**. Intentional DSP parking (`dsp_is_paused`/`dsp_ack_parked`) during flash writes or sample-rate swaps is safe. | An error, mute, or startup branch inside `AudioDSPTask` skips blocking I2S calls and spins at 100% CPU starving `IDLE0` (`TWDT`, since TWDT watches both Core 0 and Core 1); `dsp_is_paused`/`dsp_ack_parked` can deadlock; or resume skips required I2S/state reset. |
+| **FP-04** | Lockless Scalar Parameters | **Single-Writer / Single-Reader Aligned 32-bit Scalars:** Independent `volatile` or `std::atomic` 32-bit scalars written on Core 1 and read per block on Core 0 on 32-bit Xtensa LX7 are acceptable lock-free audio practice (minor zipper noise is not a crash). | Non-atomic multi-field struct updates, unsynchronized pointer/buffer swaps across cores without acquire/release or park synchronization, or array indices modified by UI/ISR/MIDI and used unvalidated as buffer offsets on Core 0 (`LoadProhibited` / OOB write). |
+| **FP-05** | Boot-Time PSRAM, Restart & `#if 0` | **Boot Allocations & Intentional Controls:** Dynamic `malloc`/`ps_malloc`/`heap_caps_malloc` once during boot (`setup()`/`init()`), `ESP.restart()` on Knob Edit Mode toggle (`InputManager.h`), and `#if 0` inside `processPedals()` are **intentional**. | Unchecked `nullptr` return from `ps_malloc`/`malloc`/`heap_caps_malloc` dereferenced later; or repeated heap allocation/deallocation (`new`, `delete`, `String` growth, `std::vector::push_back`) inside live audio loops, ISRs, or rapid MIDI CC handlers. |
+| **FP-06** | Vendored `lib/esp-dsp` | **Espressif `lib/esp-dsp` Internals:** Assembly (`aes3`/`ae32`), pointer casts, and loop unrolling inside `lib/esp-dsp/` are official Espressif code and out of scope. | Firmware in `src/` passing unaligned buffers (missing **16-byte alignment** for ESP32-S3 SIMD `aes3` routines) or mismatched lengths into `dsps_*` / `dspi_*` calls (`LoadStoreAlignment` / OOB panic). |

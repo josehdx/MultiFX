@@ -1,0 +1,64 @@
+# MultiFX Hardware & Library Reference (LilyGO T-Display-S3)
+
+Verified against `T_Display_S3.pdf` (`T_Display_S3.SchDoc`, dated `4/29/2024`, `U2 = ESP32_S3R8`) and `platformio.ini` (`[env:lilygo-t-display-s3]`).
+Use this file alongside `AUDIT_RULES.md` to catch real hardware, power-rail, pin-sharing, and ESP-IDF v6.1.1 API bugs without false positives.
+
+---
+
+## 1. SoC, Memory & Reserved Pins (`U2 = ESP32_S3R8`, `U3 = W25Q128JV`)
+- **MCU:** `ESP32-S3R8` (240 MHz dual-core Xtensa LX7, 40 MHz crystal `U1`, 8 MB integrated Octal PSRAM @ 80 MHz, `qio_opi`).
+- **Flash:** `U3` = `W25Q128JV` (16 MB QIO Flash @ 80 MHz) wired to `SPICS0`, `SPICLK`, `SPID`, `SPIQ`, `SPIWP`, `SPIHD` (`GPIO 26–32`) on `VDD_SDIO`.
+- **Reserved / Do-Not-Use Pins (`GPIO 26–37`):** `GPIO 26–32` drive QIO Flash (`U3`); `GPIO 33–37` (pins 38–42) are reserved for internal Octal PSRAM (marked NC on `U2`). Never assign `GPIO 26–37` in firmware.
+- **Strapping Pins:** `GPIO 0` (Boot mode, `S2` + `R1 10K` pull-up), `GPIO 3` (JTAG signal source; used as `par1` ADC1 input on `P2-9`), `GPIO 45` (`ESP_LCD_D4`), `GPIO 46` (`ESP_LCD_D5`).
+
+---
+
+## 2. Power Entry, Battery Switching & `GPIO 15` (`PWR_EN`) — CRITICAL
+- **Always-On Logic Rail (`VDD3V3`):**
+  - USB Type-C (`U5` `VBUS`) feeds `+5V` through Schottky diode `D3` (`1N5819`).
+  - Battery (`P3` -> `R10` 5V/2A fuse -> `VBAT` 3.7–4.2 V) feeds `+5V` through P-MOSFET `Q4` (`SI2307`, auto-cut off when `VBUS` is present via `R14 100K`).
+  - Charger `U6` (`TP4065`, `R13 = 2K`, `IBAT = 580 mA`, `LED1` Red on `CHRG`) charges `VBAT` from `VBUS`.
+  - LDO `U7` (`AP2112K-3.3V` / `RT9013`, 600 mA) regulates `+5V` -> **`VDD3V3`** (always powers `ESP32_S3R8` and ST7789 logic on `CN1` pin 2).
+- **Switched `V3V` & `BAT` Rail (`GPIO 15` = `PWR_EN`):**
+  - Schematic note verbatim: **`Battery power must set IO15 to HIGH`**.
+  - `VBUS` (`D1` `1N4148`) OR `PWR_EN` (`GPIO 15` via `D2` `1N4148` -> `R5 10K`) drives NPN `Q1` (`PMBT3904`), which pulls down the gates of two P-MOSFETs:
+    - **`Q3` (`SI2301`):** switches `VDD3V3` -> **`V3V`** (powers LCD backlight driver `U4` `AW9364DNR` `VIN`, LCD connector `CN1` pin 20 `V3V`, and green power `LED8`).
+    - **`Q2` (`SI2301`):** switches `VBAT` -> **`BAT`** (feeds the battery ADC divider `R2`/`R4`).
+  - **Firmware Audit Implications:**
+    1. **On USB (`VBUS` present):** `D1` holds `Q1` ON continuously regardless of `GPIO 15`. Calling `digitalWrite(15, LOW)` does **NOT** shut off `V3V` or blank the backlight—only **`GPIO 38` (`ESP_LCD_BLK` -> `U4` `AW9364DNR` `EN` pin 2)** turns off the backlight on both USB and battery.
+    2. **On Battery (`VBUS` absent):** Setting `GPIO 15 LOW` cuts both `V3V` (LCD `CN1` pin 20 + `U4` backlight) and `BAT` (`BAT_ADC` on `GPIO 4` drops to 0 V). When `GPIO 15` returns `HIGH`, verify whether the ST7789 panel needs re-initialization or backlight re-enable (`GPIO 38`).
+
+---
+
+## 3. Complete T-Display-S3 Pin Map vs. MultiFX Assignment
+
+| GPIO | Schematic Net & On-Board Circuit (`T_Display_S3.pdf`) | Header / Conn | MultiFX Assignment (`TARGET_LILYGO`) | Audit / Conflict Notes |
+| :--- | :--- | :--- | :--- | :--- |
+| **0** | `GPIO0`, `S2` BOOT button + `R1 10K` pull-up to `VDD3V3` | On-board | `BOOT_SENSE_PIN` (`INPUT_PULLUP`) | Strapping pin; active-LOW button. |
+| **1** | `GPIO1` (`ADC1_CH0`) | `P2-11` | `pb1` (`analogRead(1)` / `ADC_CHANNEL_0`) | Safe ADC1 input. |
+| **2** | `GPIO2` (`ADC1_CH1`) | `P2-10` | `pb2` (`analogRead(2)` / `ADC_CHANNEL_1`) | Safe ADC1 input. |
+| **3** | `GPIO3` (`ADC1_CH2`, strapping pin) | `P2-9` | `par1` (`analogRead(3)` / `ADC_CHANNEL_2`) | Safe ADC1 input (default eFuses). |
+| **4** | `BAT_ADC` (`ADC1_CH3`): `BAT` -> `R2 100K 1%` / `R4 100K 1%` + `C13 10nF` -> `GND` | On-board | Battery sense (`analogRead(4)` / `ADC_CHANNEL_3`) | Exact 2:1 divider; reads 0 V on battery if `GPIO 15` is `LOW`. |
+| **5–9** | `ESP_LCD_RES` (5), `CS` (6), `D/C` (7), `WR` (8), `RD` (9) | `CN1` 5–9 | `TFT_eSPI` parallel control (`tft_setup.h`) | Matches schematic 100%. |
+| **10** | `GPIO10` (`ADC1_CH9`) | `P2-8` | `pb3` (`analogRead(10)` / `ADC_CHANNEL_9`) | Safe ADC1 input. |
+| **11–13** | `GPIO11`, `GPIO12`, `GPIO13` | `P2-7..5` | Unused in `TARGET_LILYGO` | Free general-purpose / ADC2 pins. |
+| **14** | `KEY`, `S3` user button + `R3 100K` pull-up + `C14 100nF` | On-board | `BLE_TOGGLE_PIN` (`INPUT_PULLUP`) | Active-LOW hardware-debounced button. |
+| **15** | `PWR_EN` (`XTAL_32K_P`) -> `D2` -> `Q1` -> `Q2`/`Q3` | On-board | `pinMode(15, OUTPUT)` (`main.cpp`, `SystemActions.h`) | Must be `HIGH` on battery; does NOT turn off backlight on USB. |
+| **16** | `ESP_TP_INT` + **`RINT 100K` pull-up** to `VDD3V3` | `P1-5`, `CN1-29` | Unused in `TARGET_LILYGO` | Shared with optional touch INT. |
+| **17** | `II2C_SCL` + **`RIIC 10K` pull-up** to `VDD3V3` | `P1-7`, `CN1-27` | **I2S `DIN`** (external ADC -> ESP32) | 10 kOhm on-board pull-up present; **collides if Touch LCD variant is fitted**. |
+| **18** | `II2C_SDA` + **`RIID 10K` pull-up** to `VDD3V3` | `P1-8`, `CN1-28` | **I2S `WS`** (ESP32 -> ADC/DAC) | 10 kOhm on-board pull-up present; **collides if Touch LCD variant is fitted**. |
+| **19–20** | `ESP_USB_DM` (19), `ESP_USB_DP` (20) | `U5` USB-C | Native TinyUSB (`ARDUINO_USB_MODE=0`, CDC/MIDI/MSC) | Dedicated USB D-/D+. |
+| **21** | `ESP_TP_RESET` | `P1-6`, `CN1-26` | **I2S `DOUT`** (ESP32 -> PCM5102A DAC) | Free on non-touch LCD; **collides if Touch LCD variant is fitted**. |
+| **26–37** | Internal QIO Flash (`U3`) & Octal PSRAM | Internal | Unused | **Reserved — never touch.** |
+| **38** | `ESP_LCD_BLK` -> `U4` (`AW9364DNR`) `EN` pin 2 | On-board | `TFT_BL` (`DisplayManager.h:190-197`) | True backlight enable on both USB and battery. |
+| **39–42, 45–48** | `ESP_LCD_D0..D3` (39–42), `D4..D7` (45–48) | `CN1` 11–18 | `TFT_eSPI` 8-bit parallel bus (`tft_setup.h`) | Matches schematic 100%. |
+| **43** | `U0TXD` | `P1-10`, `CNC-3` | **I2S `MCLK`** (`BoardHAL.h:45`, `PowerManager.h:16`) | `BoardHAL::init()` calls `Serial0.end()`; any `Serial0` init/write conflicts with `MCLK` (keep `CNC` JST unplugged). |
+| **44** | `U0RXD` | `P1-9`, `CNC-4` | **I2S `BCLK`** (`BoardHAL.h:46`, `PowerManager.h:17`) | Same UART0/`CNC` sharing as GPIO 43. |
+
+---
+
+## 4. External Audio Front-End & Pinned Software Stack
+- **Analog Front-End (`notes/HW setup multiFX.md`):** Battery -> MT3608 5V boost -> J201 JFET source follower + L-pad -> external I2S ADC (`DIN` on `GPIO 17`, `MCLK` 384x on `GPIO 43`, `BCLK` on `GPIO 44`, `WS` on `GPIO 18`); output via PCM5102A DAC (`DOUT` on `GPIO 21`) -> 470 Ohm + 2.2 nF ultrasonic LPF.
+- **Pinned Platform & Libraries (`platformio.ini` `[env:lilygo-t-display-s3]`):**
+  - `pioarduino/platform-espressif32` **`61.04.00`** (Arduino-ESP32 v4.0.0 / **ESP-IDF v6.1.1**): uses `driver/i2s_std.h` (`i2s_new_channel`, `i2s_channel_init_std_mode`, `i2s_channel_enable`/`disable`/`del`), `esp_adc/adc_continuous.h`, and `esp_task_wdt_reconfigure` with `idle_core_mask = (1<<0)|(1<<1)`.
+  - `Control-Surface` **`#2.1.2`** (`-D CS_USE_FREERTOS_THREAD=1`), `bodmer/TFT_eSPI` **`^2.5.43`** (8-bit parallel ST7789), `h2zero/NimBLE-Arduino` (pinned to Core 1, stack 5120 B, max 3 connections), and vendored `lib/esp-dsp` (ESP32-S3 `aes3` SIMD requires **16-byte buffer alignment**).

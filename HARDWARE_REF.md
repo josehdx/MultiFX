@@ -41,10 +41,10 @@ Use this file alongside `AUDIT_RULES.md` to catch real hardware, power-rail, pin
 | **4** | `BAT_ADC` (`ADC1_CH3`): `BAT` -> `R2 100K 1%` / `R4 100K 1%` + `C13 10nF` -> `GND` | On-board | Battery sense (`analogRead(4)` / `ADC_CHANNEL_3`) | Exact 2:1 divider; reads 0 V on battery if `GPIO 15` is `LOW`. |
 | **5–9** | `ESP_LCD_RES` (5), `CS` (6), `D/C` (7), `WR` (8), `RD` (9) | `CN1` 5–9 | `TFT_eSPI` parallel control (`tft_setup.h`) | Matches schematic 100%. |
 | **10** | `GPIO10` (`ADC1_CH9`) | `P2-8` | `pb3` (`analogRead(10)` / `ADC_CHANNEL_9`) | Safe ADC1 input. |
-| **11–13** | `GPIO11`, `GPIO12`, `GPIO13` | `P2-7..5` | Unused in `TARGET_LILYGO` | Free general-purpose / ADC2 pins. |
+| **11–13** | `GPIO11`, `GPIO12`, `GPIO13` (`ADC2_CH0..2`) | `P2-7..5` | Unused in `TARGET_LILYGO` (`PK2..PK4` pots on `audiofx` PCB) | **`ADC2` pins** (cannot be added to `ADC1`-only `adc_continuous` DMA; inactive while Wi-Fi/BT active). |
 | **14** | `KEY`, `S3` user button + `R3 100K` pull-up + `C14 100nF` | On-board | `BLE_TOGGLE_PIN` (`INPUT_PULLUP`) | Active-LOW hardware-debounced button. |
 | **15** | `PWR_EN` (`XTAL_32K_P`) -> `D2` -> `Q1` -> `Q2`/`Q3` | On-board | `pinMode(15, OUTPUT)` (`main.cpp`, `SystemActions.h`) | Must be `HIGH` on battery; does NOT turn off backlight on USB. |
-| **16** | `ESP_TP_INT` + **`RINT 100K` pull-up** to `VDD3V3` | `P1-5`, `CN1-29` | Unused in `TARGET_LILYGO` | Shared with optional touch INT. |
+| **16** | `ESP_TP_INT` + **`RINT 100K` pull-up** to `VDD3V3` | `P1-5`, `CN1-29` | Unused in `TARGET_LILYGO` (`PK5` pot on `audiofx` PCB) | **`ADC2_CH5`** + on-board `100 kOhm` `RINT` pull-up & optional touch INT. |
 | **17** | `II2C_SCL` + **`RIIC 10K` pull-up** to `VDD3V3` | `P1-7`, `CN1-27` | **I2S `DIN`** (external ADC -> ESP32) | 10 kOhm on-board pull-up present; **collides if Touch LCD variant is fitted**. |
 | **18** | `II2C_SDA` + **`RIID 10K` pull-up** to `VDD3V3` | `P1-8`, `CN1-28` | **I2S `WS`** (ESP32 -> ADC/DAC) | 10 kOhm on-board pull-up present; **collides if Touch LCD variant is fitted**. |
 | **19–20** | `ESP_USB_DM` (19), `ESP_USB_DP` (20) | `U5` USB-C | Native TinyUSB (`ARDUINO_USB_MODE=0`, CDC/MIDI/MSC) | Dedicated USB D-/D+. |
@@ -58,7 +58,10 @@ Use this file alongside `AUDIT_RULES.md` to catch real hardware, power-rail, pin
 ---
 
 ## 4. External Audio Front-End & Pinned Software Stack
-- **Analog Front-End (`notes/HW setup multiFX.md`):** Battery -> MT3608 5V boost -> J201 JFET source follower + L-pad -> external I2S ADC (`DIN` on `GPIO 17`, `MCLK` 384x on `GPIO 43`, `BCLK` on `GPIO 44`, `WS` on `GPIO 18`); output via PCM5102A DAC (`DOUT` on `GPIO 21`) -> 470 Ohm + 2.2 nF ultrasonic LPF.
+- **Carrier PCB & Analog Front-End (`notes/HW setup multiFX.md`, `olekopyto/audiofx` 4-layer PCB):**
+  - **Analog Rail (`PSU`):** `PS1` (`CRE1S0505S3C`) + `L1`/`L2` (`4.7 uH`) generates `+5VA` (note: `L1.1` is wired to `+3.3V` instead of `+5V`, and `-VIN`/`-VOUT` tie to `GND`).
+  - **Input & ADC (`Input`):** `J12` TRS Tip -> `R8` (`10 kOhm`) -> `R9` (`100 kOhm`) + `C20` (`1 nF`) -> `C1` (`47 nF`) -> self-biased `Q1` (`J201`, `R2 1 MOhm` to `GND`, `R1 10 kOhm` source load) -> `C2` (`100 nF`) -> `M1` (`PCM1808` `LIN`, 24-bit I2S slave; `DIN` on `GPIO 17`, `MCLK` 384x via `33 Ohm` `R12` on `GPIO 43`, `BCLK` via `33 Ohm` `R10` on `GPIO 44`, `WS` on `GPIO 18`).
+  - **DAC & Output (`Output`):** `GY-PCM5102` (`J1`, `XSMT` tied to `3V3`, `DOUT` on `GPIO 21`, `BCLK` via `33 Ohm` `R11` on `GPIO 44`, `WS` on `GPIO 18`) -> `J5` post-filter (`470 Ohm + 2.2 nF` on module) -> `SW1` (`SP3T`) -> `J11` TRS jack.
 - **Pinned Platform & Libraries (`platformio.ini` `[env:lilygo-t-display-s3]`):**
   - `pioarduino/platform-espressif32` **`61.04.00`** (Arduino-ESP32 v4.0.0 / **ESP-IDF v6.1.1**): uses `driver/i2s_std.h` (`i2s_new_channel`, `i2s_channel_init_std_mode`, `i2s_channel_enable`/`disable`/`del`), `esp_adc/adc_continuous.h`, and `esp_task_wdt_reconfigure` with `idle_core_mask = (1<<0)|(1<<1)`.
   - `Control-Surface` **`#2.1.2`** (`-D CS_USE_FREERTOS_THREAD=1`), `bodmer/TFT_eSPI` **`^2.5.43`** (8-bit parallel ST7789), `h2zero/NimBLE-Arduino` (pinned to Core 1, stack 5120 B, max 3 connections), and vendored `lib/esp-dsp` (ESP32-S3 `aes3` SIMD requires **16-byte buffer alignment**).

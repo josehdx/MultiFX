@@ -1,0 +1,14 @@
+# Exclude vendored Espressif DSP library (410 files — FP-06 out of audit scope)
+lib/esp-dsp/
+
+# Exclude inactive Banana Pi board target (FP-02 out of TARGET_LILYGO scope)
+src/hardware/BananaHardware.h
+
+# Exclude PlatformIO build artifacts, editor caches, logs, and non-code assets
+.pio/
+.cache/
+.vscode/
+logs/
+notes/
+*.pdf
+.DS_Store

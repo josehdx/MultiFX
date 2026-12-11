@@ -52,8 +52,8 @@ Use this file alongside `AUDIT_RULES.md` to catch real hardware, power-rail, pin
 | **26–37** | Internal QIO Flash (`U3`) & Octal PSRAM | Internal | Unused | **Reserved — never touch.** |
 | **38** | `ESP_LCD_BLK` -> `U4` (`AW9364DNR`) `EN` pin 2 | On-board | `TFT_BL` (`DisplayManager.h:190-197`) | True backlight enable on both USB and battery. |
 | **39–42, 45–48** | `ESP_LCD_D0..D3` (39–42), `D4..D7` (45–48) | `CN1` 11–18 | `TFT_eSPI` 8-bit parallel bus (`tft_setup.h`) | Matches schematic 100%. |
-| **43** | `U0TXD` | `P1-10`, `CNC-3` | **I2S `MCLK`** (`BoardHAL.h:45`, `PowerManager.h:16`) | `BoardHAL::init()` calls `Serial0.end()`; any `Serial0` init/write conflicts with `MCLK` (keep `CNC` JST unplugged). |
-| **44** | `U0RXD` | `P1-9`, `CNC-4` | **I2S `BCLK`** (`BoardHAL.h:46`, `PowerManager.h:17`) | Same UART0/`CNC` sharing as GPIO 43. |
+| **43** | `U0TXD` | `P1-10`, `CNC-3` | **I2S `MCLK`** (`BoardHAL.h:48`, `PowerManager.h:16`) | `BoardHAL::init()` calls `Serial0.end()`; any `Serial0` init/write conflicts with `MCLK` (keep `CNC` JST unplugged). |
+| **44** | `U0RXD` | `P1-9`, `CNC-4` | **I2S `BCLK`** (`BoardHAL.h:49`, `PowerManager.h:17`) | Same UART0/`CNC` sharing as GPIO 43. |
 
 ---
 
@@ -62,3 +62,17 @@ Use this file alongside `AUDIT_RULES.md` to catch real hardware, power-rail, pin
 - **Pinned Platform & Libraries (`platformio.ini` `[env:lilygo-t-display-s3]`):**
   - `pioarduino/platform-espressif32` **`61.04.00`** (Arduino-ESP32 v4.0.0 / **ESP-IDF v6.1.1**): uses `driver/i2s_std.h` (`i2s_new_channel`, `i2s_channel_init_std_mode`, `i2s_channel_enable`/`disable`/`del`), `esp_adc/adc_continuous.h`, and `esp_task_wdt_reconfigure` with `idle_core_mask = (1<<0)|(1<<1)`.
   - `Control-Surface` **`#2.1.2`** (`-D CS_USE_FREERTOS_THREAD=1`), `bodmer/TFT_eSPI` **`^2.5.43`** (8-bit parallel ST7789), `h2zero/NimBLE-Arduino` (pinned to Core 1, stack 5120 B, max 3 connections), and vendored `lib/esp-dsp` (ESP32-S3 `aes3` SIMD requires **16-byte buffer alignment**).
+
+---
+
+## 5. Flash Partition Table & Memory Alignment Contract
+- **16 MB QIO Flash Partition Map (`partitions_16MB.csv`, `[env:lilygo-t-display-s3]`):**
+  - `nvs` (`data/nvs`, `0x9000`, `0x5000` / `20 KB`) — `Preferences` storage (`sampleRate`, `latMode`, `pb2Wiper`, `fbIdx`, `AppSettings` `dspData`).
+  - `otadata` (`data/ota`, `0xE000`, `0x2000` / `8 KB`) — active OTA boot slot metadata.
+  - `app0` (`app/ota_0`, `0x10000`, `0x400000` / `4 MB`) & `app1` (`app/ota_1`, `0x410000`, `0x400000` / `4 MB`) — dual OTA firmware slots (`<Update.h>` in `FirmwareManager.h`).
+  - `ffat` (`data/fat`, `0x810000`, `0x7E0000` / `7.875 MB`, `2016` x `4096 B` sectors) — FATFS volume exposed via TinyUSB MSC (`USBMscManager.h`) and checked at boot for staged `.bin` OTA images.
+  - `coredump` (`data/coredump`, `0xFF0000`, `0x10000` / `64 KB`) — panic core-dump partition.
+- **Cache-Line, DMA & ESP32-S3 SIMD Alignment (`platformio.ini:103-105`, `AudioBufferManager.h`, `SystemState.cpp`):**
+  - `CONFIG_ESP32S3_DATA_CACHE_LINE_64B=y` and `CONFIG_ESP32S3_INSTRUCTION_CACHE_LINE_64B=y` (`32 KB` I-cache) enforce **64-byte** cache lines on `ESP32-S3R8` Octal PSRAM/QIO Flash.
+  - `lib/esp-dsp` `aes3` SIMD functions require **>= 16-byte aligned** non-null pointers (misalignment causes `LoadStoreAlignment` panic). Firmware allocates PSRAM (`MALLOC_CAP_SPIRAM`), internal DSP (`MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT`), and I2S DMA (`MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL`) buffers via `heap_caps_aligned_alloc(64, ...)` (`AudioBufferManager.h:7-33`), and aligns static DMA/telemetry globals with `__attribute__((aligned(64)))` (`SystemState.cpp:53-58, 107-110`).
+  - Raw SPI Flash erase/write (`ffat` MSC sectors, OTA `Update.write`) disables XIP cache across **both** cores; `AudioDSPTask` and `LUTUpdateTask` MUST be parked (`dsp_ack_parked && lut_ack_parked`) beforehand.

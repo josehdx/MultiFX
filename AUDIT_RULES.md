@@ -1,6 +1,6 @@
 # MultiFX ESP32-S3 Firmware Audit Rules (Canonical Source of Truth)
 
-This file defines the unified audit rules for `/Users/jose/Documents/Git/MultiFX` and pairs with `/Users/jose/Documents/Git/MultiFX/HARDWARE_REF.md` (verified against `T_Display_S3.pdf` and `platformio.ini`).
+This file defines the unified audit rules for `~/Documents/Git/MultiFX` and pairs with `~/Documents/Git/MultiFX/HARDWARE_REF.md` (verified against `T_Display_S3.pdf` and `platformio.ini`).
 Both files are consumed directly by all three audit workflows:
 1. Automated 13-stage local Python/Bash runner (`run_full_audit.sh` + `run_stage.py` -> logs in `MultiFX_audit_logs/logs_pipeline/`)
 2. Manual local Aider CLI (`aider_stages/run_aider_stage.sh` + `.aider.conf.yml` -> logs in `MultiFX_audit_logs/logs_aider/`)
@@ -52,3 +52,23 @@ Do **NOT** flag any intentional behavior below as a bug unless you prove the spe
 | **FP-04** | Lockless Scalar Parameters | **Single-Writer / Single-Reader Aligned 32-bit Scalars:** Independent `volatile` or `std::atomic` 32-bit scalars written on Core 1 and read per block on Core 0 on 32-bit Xtensa LX7 are acceptable lock-free audio practice (minor zipper noise is not a crash). | Non-atomic multi-field struct updates, unsynchronized pointer/buffer swaps across cores without acquire/release or park synchronization, or array indices modified by UI/ISR/MIDI and used unvalidated as buffer offsets on Core 0 (`LoadProhibited` / OOB write). |
 | **FP-05** | Boot-Time PSRAM, Restart & `#if 0` | **Boot Allocations & Intentional Controls:** Dynamic `malloc`/`ps_malloc`/`heap_caps_malloc` once during boot (`setup()`/`init()`), `ESP.restart()` on Knob Edit Mode toggle (`InputManager.h`), and `#if 0` inside `processPedals()` are **intentional**. | Unchecked `nullptr` return from `ps_malloc`/`malloc`/`heap_caps_malloc` dereferenced later; or repeated heap allocation/deallocation (`new`, `delete`, `String` growth, `std::vector::push_back`) inside live audio loops, ISRs, or rapid MIDI CC handlers. |
 | **FP-06** | Vendored `lib/esp-dsp` | **Espressif `lib/esp-dsp` Internals:** Assembly (`aes3`/`ae32`), pointer casts, and loop unrolling inside `lib/esp-dsp/` are official Espressif code and out of scope. | Firmware in `src/` passing unaligned buffers (missing **16-byte alignment** for ESP32-S3 SIMD `aes3` routines) or mismatched lengths into `dsps_*` / `dspi_*` calls (`LoadStoreAlignment` / OOB panic). |
+
+---
+
+## 6. Execution Context, Task Priority & Lock Matrix (`TARGET_LILYGO`)
+
+Use this cross-file concurrency map when auditing single-function slices (`TWDT` monitors **both** `IDLE0` and `IDLE1` at `30000 ms`, `SystemBootloader.h:148-153`):
+
+| Context / Task | Core | Priority | Stack | Placement / Role | Preemption & Synchronization Contract |
+| :--- | :---: | :---: | :---: | :--- | :--- |
+| **`AudioDSPTask`** (`AudioTask.h:6`, `SystemBootloader.h:116`) | **0** | **20** | `8192` words (`32 KB` static) | `IRAM_ATTR` real-time I2S DMA + DSP block loop | Blocks on `i2s_channel_read`/`write` (`portMAX_DELAY`); error branches MUST call `vTaskDelay` to feed `IDLE0` TWDT. Reads `dspActiveState` & `activePitchLUT` lock-free (`acquire`); parks via `dsp_is_paused` -> `dsp_ack_parked`. **Never** acquires `MidiRouter::paramMux`. |
+| **`USB_MSC_Task`** (`USBMscManager.h:111, 228-236`) | **1** | **2** | `4096 B` | Background TinyUSB FATFS (`ffat`) sector flush & resume worker | **Preempts `loopTask` & `LUTUpdateTask` on Core 1.** Calls `ensureDSPPaused()` (`dsp_ack_parked && lut_ack_parked` + `I2SManager::disableAndDestroyChannels()`) before `esp_partition_erase_range`/`write`, then re-inits I2S on idle/eject. |
+| **NimBLE Host & Controller** (`BluetoothManager.h`, `platformio.ini:97-100`) | **1** | ESP-IDF BT (>1) | `5120 B` | Dual-role BLE MIDI client/server (`max 3` conns) | **Callbacks (`onConnect`, `onDisconnect`, `pedalNotifyCallback`, `onResult`, `onWrite`) preempt `loopTask` on Core 1.** Guard cached `NimBLEClient*` / `NimBLERemoteCharacteristic*` against disconnect TOCTOU and acquire `MidiRouter::paramMux` for parameter writes. |
+| **TinyUSB & `Control_Surface`** (`USBMscManager.h:54-109`, `platformio.ini:86, 90`) | **1 / USB** | Driver (>1) | ESP-IDF TinyUSB | Native USB CDC/MIDI/MSC callbacks & `CS_USE_FREERTOS_THREAD` | `MSC` `read_cb`/`write_cb`/`start_stop_cb` run outside `loopTask` (`write_cb` can trigger `flush_cb()` on 4 KB sector rollover); USB/BLE MIDI parameter updates synchronize through `MidiRouter::paramMux`. |
+| **`loopTask`** (`setup()`/`loop()`, `main.cpp:37, 58`, `platformio.ini:85`) | **1** | **1** | `16384 B` | UI (`TFT_eSPI`), ADC polling, BLE state machine, NVS, deferred actions | **Sole owner of 8-bit parallel `TFT_eSPI` / `DisplayManager` (`320x170` sprites).** Runs `BoardHAL::fetchADC()` (`adcLock` `std::atomic_flag`), `commitDSPState()`, `SettingsManager` NVS saves, `executeModeSwitch()`/`executeSampleRateCycle()`, and `goToLightSleep()`. |
+| **`LUTUpdateTask`** (`LUTTask.h:8`, `SystemBootloader.h:119`) | **1** | **1** | `3072` words (`12 KB` static) | `IRAM_ATTR` async `16384`-float PSRAM pitch LUT builder (`15 ms` loop) | Locks `MidiRouter::paramMux` briefly to copy `effectMemory[10]`, writes inactive `pitchLutBufferA`/`B`, issues release fence + atomic `activePitchLUT` swap, and parks via `dsp_is_paused` -> `lut_ack_parked`. |
+
+### Lock & Barrier Invariants
+- **`MidiRouter::paramMux` (`portMUX_TYPE` via `CriticalSectionGuard`, `SpinlockGuard.h:8`, `MidiRouter.h:35`):** Protects `effectMemory[10]` and `fxParams[10][5]`. **Forbidden inside `CriticalSectionGuard`:** `vTaskDelay`, `Serial`/`Serial0`, `TFT_eSPI`, `I2S`, `Preferences`/NVS/Flash writes, NimBLE TX, or heap allocation (`malloc`/`free`/`String`).
+- **`dspStates[2]` Double-Buffer (`SystemActions.h:86-118`):** Core 1 writes `&dspStates[dspWriteIndex]` under `paramMux` and publishes `dspActiveState` (`memory_order_release`) gated by `dspAckCommit`; Core 0 reads `dspActiveState` (`memory_order_acquire`) without locking.
+- **Flash-Write DSP/LUT Park Barrier (`dsp_is_paused` -> `dsp_ack_parked && lut_ack_parked`):** Mandatory before raw SPI Flash erase/write (`ffat` MSC, `<Update.h>` OTA) or I2S channel teardown/reconfiguration so XIP cache disabling never faults Core 0 or Core 1 tasks.

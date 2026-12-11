@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+set -euo pipefail
+export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+
+# Tracked Git pre-commit hook for MultiFX
+# 1. Automatically bumps VERSION.txt (unless already manually bumped) and syncs CHANGELOG.md & README.md.
+# 2. Verifies version sync, Python syntax (py_compile), shell syntax (bash -n), and KiCad/firmware pin map.
+# Bypass once if needed with: SKIP_VERSION_BUMP=1 git commit -m 'chore: manual commit' (or git commit --no-verify)
+
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+
+python3 "$REPO_ROOT/scripts/bump_version.py" --pre-commit
+python3 "$REPO_ROOT/scripts/bump_version.py" --verify-sync >/dev/null
+
+for py_f in "$REPO_ROOT"/scripts/*.py; do
+  [ -f "$py_f" ] && python3 -m py_compile "$py_f"
+done
+for sh_f in "$REPO_ROOT"/scripts/*.sh "$REPO_ROOT"/.githooks/pre-commit; do
+  [ -f "$sh_f" ] && bash -n "$sh_f"
+done
+if [ -f "$REPO_ROOT/scripts/verify_kicad_pinmap.py" ]; then
+  python3 "$REPO_ROOT/scripts/verify_kicad_pinmap.py" --root "$REPO_ROOT" >/dev/null
+fi

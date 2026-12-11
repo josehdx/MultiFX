@@ -10,5 +10,7 @@ src/hardware/BananaHardware.h
 .vscode/
 logs/
 notes/
+scripts/
+test/
 *.pdf
 .DS_Store

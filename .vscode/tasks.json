@@ -31,6 +31,75 @@
                 "reveal": "always",
                 "panel": "new"
             }
+        },
+        {
+            "label": "Build: LilyGO T-Display-S3",
+            "type": "process",
+            "command": "${userHome}/.platformio/penv/bin/pio",
+            "args": [
+                "run",
+                "-e",
+                "lilygo-t-display-s3"
+            ],
+            "problemMatcher": [
+                "$platformio"
+            ],
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            }
+        },
+        {
+            "label": "Upload: LilyGO (Preserve NVS)",
+            "type": "process",
+            "command": "${userHome}/.platformio/penv/bin/pio",
+            "args": [
+                "run",
+                "-e",
+                "lilygo-t-display-s3",
+                "-t",
+                "upload"
+            ],
+            "problemMatcher": [
+                "$platformio"
+            ],
+            "group": "build"
+        },
+        {
+            "label": "Deploy: USB-MSC OTA (Preserve NVS)",
+            "type": "shell",
+            "command": "./scripts/deploy_ota.sh",
+            "group": "build"
+        },
+        {
+            "label": "Verify: Zero-Hardware Build & Static Gate",
+            "type": "shell",
+            "command": "./scripts/verify_build.sh",
+            "group": "test"
+        },
+        {
+            "label": "Test: Native Host DSP & MIDI Unit Tests",
+            "type": "process",
+            "command": "${userHome}/.platformio/penv/bin/pio",
+            "args": [
+                "test",
+                "-e",
+                "native"
+            ],
+            "group": "test"
+        },
+        {
+            "label": "Monitor: Serial + Exception Decoder",
+            "type": "process",
+            "command": "${userHome}/.platformio/penv/bin/pio",
+            "args": [
+                "device",
+                "monitor",
+                "-e",
+                "lilygo-t-display-s3",
+                "--filter",
+                "esp32_exception_decoder"
+            ]
         }
     ]
 }

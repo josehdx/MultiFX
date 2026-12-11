@@ -65,6 +65,7 @@ public:
         c_lat = activeDSP->latMode; c_act = activeDSP->activeMode; c_w = activeDSP->w; c_fz = activeDSP->fz; c_fb = activeDSP->fb; c_hr = activeDSP->hr; c_cp = activeDSP->cp; c_sy = activeDSP->sy; c_pd = activeDSP->pd; c_ch = activeDSP->ch; c_sw = activeDSP->sw; c_vb = activeDSP->vb; c_vg = activeDSP->vg;
 
         float c_pt = pitchShiftFactor.load(std::memory_order_acquire);
+        if (__builtin_expect(DSPEngine::isNonFinite(c_pt) || c_pt <= 0.01f, 0)) c_pt = 1.0f;
         
         float targetWindow = LATENCY_WINDOWS[c_lat];
         if(__builtin_expect(currentWindowSize!=targetWindow, 0)) {
@@ -148,7 +149,7 @@ public:
         
         float vol_alpha=0.01f*srScale, envRetain=powf(0.99f,srScale), envAttack=1.0f-envRetain;
 
-        if(__builtin_expect(isnan(synthFilter)||isinf(synthFilter), 0)) synthFilter=0.0f; if(__builtin_expect(isnan(synthBandpass)||isinf(synthBandpass), 0)) synthBandpass=0.0f; if(__builtin_expect(isnan(feedbackFilterVar)||isinf(feedbackFilterVar), 0)) feedbackFilterVar=0.0f; if(__builtin_expect(isnan(fbHpfState)||isinf(fbHpfState), 0)) fbHpfState=0.0f;
+        if(__builtin_expect(DSPEngine::isNonFinite(synthFilter), 0)) synthFilter=0.0f; if(__builtin_expect(DSPEngine::isNonFinite(synthBandpass), 0)) synthBandpass=0.0f; if(__builtin_expect(DSPEngine::isNonFinite(feedbackFilterVar), 0)) feedbackFilterVar=0.0f; if(__builtin_expect(DSPEngine::isNonFinite(fbHpfState), 0)) fbHpfState=0.0f;
 
         float localVibPhase=vibratoLfoPhase, localChoPhase=chorusLfoPhase, localFbPhase=feedbackLfoPhase, localFbHpf=fbHpfState;
         float cross_alpha = (sr == 96000) ? 0.0163f : 0.0326f;
@@ -279,8 +280,7 @@ public:
         }
         
         if (peakInputVal > 0.005f) {
-            extern unsigned long lastActivityTime;
-            lastActivityTime = millis();
+            lastActivityTime.store((uint32_t)millis(), std::memory_order_relaxed);
         }
     }
 };

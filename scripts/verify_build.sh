@@ -7,17 +7,35 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ENV_NAME="lilygo-t-display-s3"
 MAX_APP_BYTES=4194304
 QUICK_ONLY=0
+NO_LOG=0
+ORIG_ARGS=("$@")
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --quick) QUICK_ONLY=1; shift ;;
+    --quick)  QUICK_ONLY=1; shift ;;
+    --no-log) NO_LOG=1; shift ;;
     -h|--help)
-      echo "Usage: $0 [--quick]"
+      echo "Usage: $0 [--quick] [--no-log]"
       exit 0 ;;
     *)
       echo "[ERROR] Unknown argument: $1" >&2; exit 2 ;;
   esac
 done
+
+if [[ $NO_LOG -eq 0 && "${MULTIFX_VERIFY_LOGGED:-0}" != "1" ]]; then
+  LOG_DIR="$REPO_ROOT/logs/verify_build"
+  mkdir -p "$LOG_DIR"
+  LOG_TS="$(date '+%Y%m%d_%H%M%S')"
+  LOG_FILE="$LOG_DIR/verify_build_${LOG_TS}.log"
+  LATEST_LOG="$LOG_DIR/latest.log"
+  ln -sf "$(basename "$LOG_FILE")" "$LATEST_LOG"
+  set +e
+  MULTIFX_VERIFY_LOGGED=1 "$0" ${ORIG_ARGS[@]+"${ORIG_ARGS[@]}"} 2>&1 | tee "$LOG_FILE"
+  PIPE_RC=${PIPESTATUS[0]}
+  set -e
+  echo "[LOG] Saved: $LOG_FILE (latest: $LATEST_LOG)"
+  exit "$PIPE_RC"
+fi
 
 echo "============================================================"
 echo "[MultiFX Build & Static Verification Gate]"

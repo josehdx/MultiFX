@@ -14,41 +14,47 @@ inline void switchEffectMode(int newMode) {
 
 // Executed safely outside interrupts
 inline void executeModeSwitch() {
-    snprintf(uiDebugMessage, sizeof(uiDebugMessage), "MODE: %d", targetEffectMode);
-    activeEffectMode.store(targetEffectMode, std::memory_order_release);
-    
-    // Clear secondary effect states first for a clean mode swap
-    isFrozen         = false;
-    isFeedbackActive = false;
-    isHarmonizerMode = false;
-    isCapoMode       = false;
-    isSynthMode      = false;
-    isPadMode        = false;
-    isChorusMode     = false;
-    isSwellMode      = false;
-    isVibratoMode    = false;
-    
-    // Polyphonic Whammy is global whenever Mono Whammy is not active
-    bool monoActive = isMonoPolyActive.load(std::memory_order_acquire);
-    isWhammyActive = !monoActive;
-    
-    // Activate only the selected mode's effect
-    switch (targetEffectMode) {
-        case 0: break;
-        case 1: isFrozen         = true; break;
-        case 2: isFeedbackActive = true; break;
-        case 3: isHarmonizerMode = true; break;
-        case 4: isCapoMode       = true; break;
-        case 5: isSynthMode      = true; break;
-        case 6: isPadMode        = true; break;
-        case 7: isChorusMode     = true; break;
-        case 8: isSwellMode      = true; break;
-        case 9: isVibratoMode    = true; break;
+    int safeMode = (targetEffectMode % 10 + 10) % 10;
+    snprintf(uiDebugMessage, sizeof(uiDebugMessage), "MODE: %d", safeMode);
+
+    {
+        CriticalSectionGuard lock(MidiRouter::paramMux);
+        activeEffectMode.store(safeMode, std::memory_order_release);
+        
+        // Clear secondary effect states first for a clean mode swap
+        isFrozen         = false;
+        isFeedbackActive = false;
+        isHarmonizerMode = false;
+        isCapoMode       = false;
+        isSynthMode      = false;
+        isPadMode        = false;
+        isChorusMode     = false;
+        isSwellMode      = false;
+        isVibratoMode    = false;
+        
+        // Polyphonic Whammy is global whenever Mono Whammy is not active
+        bool monoActive = isMonoPolyActive.load(std::memory_order_acquire);
+        isWhammyActive = !monoActive;
+        
+        // Activate only the selected mode's effect
+        switch (safeMode) {
+            case 0: break;
+            case 1: isFrozen         = true; break;
+            case 2: isFeedbackActive = true; break;
+            case 3: isHarmonizerMode = true; break;
+            case 4: isCapoMode       = true; break;
+            case 5: isSynthMode      = true; break;
+            case 6: isPadMode        = true; break;
+            case 7: isChorusMode     = true; break;
+            case 8: isSwellMode      = true; break;
+            case 9: isVibratoMode    = true; break;
+        }
     }
-    Serial0.printf("[SYSTEM] Switched Effect Mode cleanly to: %d\n", targetEffectMode);
+    DBG_PRINTF("[SYSTEM] Switched Effect Mode cleanly to: %d\n", safeMode);
     
     dspNeedsCommit = true;
     lutNeedsUpdate = true;
+    asyncLutUpdateRequested.store(true, std::memory_order_release);
     settingsNeedSaving = true; 
     lastParameterChangeTime = millis();
 }
@@ -63,19 +69,26 @@ inline void executePanicReset() {
     snprintf(uiDebugMessage, sizeof(uiDebugMessage), "PANIC RESET");
     panicResetRequested.store(true, std::memory_order_release);
     
-    // Disable Mono Whammy and re-engage Poly Whammy
-    isMonoPolyActive.store(false, std::memory_order_release);
-    isWhammyActive = true;
-    
-    if (isVolumeMode) {
-        isVolumeMode = false;
-        volumePedalGain = 1.0f; 
-        pedals.lockPB3Whammy(); 
-        currentPB3 = 8192; 
-        lastActivePedal = 8192;
-        activePedalSource = 0;
-        Control_Surface.sendPitchBend(Channel_3, 8192);
+    bool exitedVolumeMode = false;
+    {
+        CriticalSectionGuard lock(MidiRouter::paramMux);
+        // Disable Mono Whammy and re-engage Poly Whammy
+        isMonoPolyActive.store(false, std::memory_order_release);
+        isWhammyActive = true;
         
+        if (isVolumeMode) {
+            isVolumeMode = false;
+            volumePedalGain = 1.0f; 
+            pedals.lockPB3Whammy(); 
+            currentPB3 = 8192; 
+            lastActivePedal.store(8192, std::memory_order_release);
+            activePedalSource = 0;
+            exitedVolumeMode = true;
+        }
+    }
+
+    if (exitedVolumeMode) {
+        Control_Surface.sendPitchBend(Channel_3, 8192);
         float* currentLUT = activePitchLUT.load(std::memory_order_acquire);
         if (currentLUT) pitchShiftFactor.store(currentLUT[8192], std::memory_order_release);
     }
@@ -138,6 +151,7 @@ inline void cycleLatencyMode() {
 // Executed safely outside interrupts
 inline void executeLatencyCycle() {
     snprintf(uiDebugMessage, sizeof(uiDebugMessage), "LATENCY CYCLE");
+    if (dspLifecycleMutex) xSemaphoreTake(dspLifecycleMutex, portMAX_DELAY);
     dsp_is_paused.store(true, std::memory_order_release);
     while(!dsp_ack_parked.load(std::memory_order_acquire) || !lut_ack_parked.load(std::memory_order_acquire)) { 
         vTaskDelay(pdMS_TO_TICKS(1)); 
@@ -155,10 +169,10 @@ inline void executeLatencyCycle() {
     if (diffuserBuf) memset(diffuserBuf, 0, 1024 * sizeof(float));
     
     uint32_t currentSr = currentSampleRate.load(std::memory_order_acquire);
-    I2SManager::initChannels(BoardHAL::getI2SConfig(currentSr), HOP_SIZE);
+    bool i2sOk = I2SManager::initChannels(BoardHAL::getI2SConfig(currentSr), HOP_SIZE);
     
     // CRITICAL FIX: Enable hardware DMA *before* unparking the task
-    I2SManager::enableChannels();
+    if (i2sOk) I2SManager::enableChannels();
 
     globalAudioResetRequested.store(true, std::memory_order_release);
     dspNeedsCommit = true; 
@@ -171,6 +185,7 @@ inline void executeLatencyCycle() {
     while(dsp_ack_parked.load(std::memory_order_acquire) || lut_ack_parked.load(std::memory_order_acquire)) { 
         vTaskDelay(pdMS_TO_TICKS(1)); 
     }
+    if (dspLifecycleMutex) xSemaphoreGive(dspLifecycleMutex);
     
     settingsNeedSaving = true; 
     lastParameterChangeTime = millis();
@@ -187,6 +202,7 @@ inline void executeSampleRateCycle() {
     uint32_t targetSr = (currentSampleRate.load(std::memory_order_acquire) == 96000) ? 48000 : 96000;
     snprintf(uiDebugMessage, sizeof(uiDebugMessage), "SR TOGGLE: %lu", targetSr);
     
+    if (dspLifecycleMutex) xSemaphoreTake(dspLifecycleMutex, portMAX_DELAY);
     dsp_is_paused.store(true, std::memory_order_release);
     while(!dsp_ack_parked.load(std::memory_order_acquire) || !lut_ack_parked.load(std::memory_order_acquire)) { 
         vTaskDelay(pdMS_TO_TICKS(1)); 
@@ -197,14 +213,14 @@ inline void executeSampleRateCycle() {
     lutNeedsUpdate = true;
     asyncLutUpdateRequested.store(true, std::memory_order_release);
     
-    Serial0.printf("[SYSTEM] Reconfiguring I2S Clock to %lu Hz...\n", targetSr);
+    DBG_PRINTF("[SYSTEM] Reconfiguring I2S Clock to %lu Hz...\n", targetSr);
     padVectorFilter.setLPF(1200.0f, (float)targetSr);
     
     I2SManager::disableAndDestroyChannels();
     
     vTaskDelay(pdMS_TO_TICKS(250));
     
-    I2SManager::initChannels(BoardHAL::getI2SConfig(targetSr), HOP_SIZE);
+    bool i2sOk = I2SManager::initChannels(BoardHAL::getI2SConfig(targetSr), HOP_SIZE);
     
     freezeLength = targetSr;
     
@@ -215,13 +231,14 @@ inline void executeSampleRateCycle() {
     memset(freezeBuffer, 0, FREEZE_BUFFER_SIZE * sizeof(int16_t)); 
     if(diffuserBuf) memset(diffuserBuf, 0, 1024 * sizeof(float));
     
-    vTaskDelay(pdMS_TO_TICKS(30));
-    
-    // CRITICAL FIX: Enable hardware DMA *before* unparking the task
-    I2SManager::enableChannels();
-    
     globalAudioResetRequested.store(true, std::memory_order_release); 
     hardwareSyncMuteFrames.store((targetSr/HOP_SIZE)*0.40f, std::memory_order_release);
+
+    // Enable hardware DMA before PLL wait and unparking so codec clocks lock cleanly
+    if (i2sOk) {
+        I2SManager::enableChannels();
+        vTaskDelay(pdMS_TO_TICKS(30));
+    }
     
     std::atomic_thread_fence(std::memory_order_seq_cst);
     
@@ -232,6 +249,7 @@ inline void executeSampleRateCycle() {
     while(dsp_ack_parked.load(std::memory_order_acquire) || lut_ack_parked.load(std::memory_order_acquire)) { 
         vTaskDelay(pdMS_TO_TICKS(1)); 
     }
+    if (dspLifecycleMutex) xSemaphoreGive(dspLifecycleMutex);
     
     pedals.triggerSystemRecovery(); 
     settingsNeedSaving = true; 
@@ -240,14 +258,22 @@ inline void executeSampleRateCycle() {
 
 inline void turnScreenOff() {
     if(!isScreenOff.load(std::memory_order_acquire)) {
-        digitalWrite(15, LOW);
+#if defined(TFT_BL)
+        digitalWrite(TFT_BL, LOW);
+#else
+        digitalWrite(38, LOW);
+#endif
         isScreenOff.store(true, std::memory_order_release);
     }
 }
 
 inline void turnScreenOn() {
     if(isScreenOff.load(std::memory_order_acquire)) {
-        digitalWrite(15, HIGH);
+#if defined(TFT_BL)
+        digitalWrite(TFT_BL, HIGH);
+#else
+        digitalWrite(38, HIGH);
+#endif
         isScreenOff.store(false, std::memory_order_release);
     }
 }
@@ -255,6 +281,7 @@ inline void turnScreenOn() {
 inline void goToLightSleep() {
     turnScreenOff();
     
+    if (dspLifecycleMutex) xSemaphoreTake(dspLifecycleMutex, portMAX_DELAY);
     dsp_is_paused.store(true, std::memory_order_release);
     while(!dsp_ack_parked.load(std::memory_order_acquire) || !lut_ack_parked.load(std::memory_order_acquire)) { 
         vTaskDelay(pdMS_TO_TICKS(1)); 
@@ -289,14 +316,17 @@ inline void goToLightSleep() {
     if (diffuserBuf) memset(diffuserBuf, 0, 1024 * sizeof(float));
     
     uint32_t wakeSr = currentSampleRate.load(std::memory_order_acquire);
-    I2SManager::initChannels(BoardHAL::getI2SConfig(wakeSr), HOP_SIZE);
-    vTaskDelay(pdMS_TO_TICKS(30)); // Allow I2S PLLs to stabilize
-    
-    // CRITICAL FIX: Enable hardware DMA *before* unparking the task
-    I2SManager::enableChannels();
+    bool i2sOk = I2SManager::initChannels(BoardHAL::getI2SConfig(wakeSr), HOP_SIZE);
     
     hardwareSyncMuteFrames.store((wakeSr / HOP_SIZE) * 0.40f, std::memory_order_release);
     globalAudioResetRequested.store(true, std::memory_order_release);
+
+    // Enable hardware DMA BEFORE stabilization wait so external codec PLLs receive live clocks
+    if (i2sOk) {
+        I2SManager::enableChannels();
+        vTaskDelay(pdMS_TO_TICKS(30));
+    }
+
     std::atomic_thread_fence(std::memory_order_seq_cst);
     
     dsp_is_paused.store(false, std::memory_order_release);
@@ -306,8 +336,9 @@ inline void goToLightSleep() {
     while(dsp_ack_parked.load(std::memory_order_acquire) || lut_ack_parked.load(std::memory_order_acquire)) { 
         vTaskDelay(pdMS_TO_TICKS(1)); 
     }
+    if (dspLifecycleMutex) xSemaphoreGive(dspLifecycleMutex);
     
     turnScreenOn();
     pedals.triggerSystemRecovery(); 
-    lastActivityTime = millis();
+    lastActivityTime.store((uint32_t)millis(), std::memory_order_relaxed);
 }

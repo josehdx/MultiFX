@@ -17,7 +17,7 @@ public:
             
             if (!reading) { 
                 gpio14PressTime = millis();
-                lastActivityTime = millis();
+                lastActivityTime.store((uint32_t)millis(), std::memory_order_relaxed);
             } else {
                 unsigned long pressDuration = millis() - gpio14PressTime;
                 if (pressDuration >= 1000) {
@@ -117,7 +117,7 @@ public:
         if (!currentBootState && lastBootState) { // Button just pressed
             bootPressTime = millis();
             bootHandled = false;
-            lastActivityTime = millis();
+            lastActivityTime.store((uint32_t)millis(), std::memory_order_relaxed);
             
             // If the screen was off, consume this press solely for waking up
             if (isScreenOff.load(std::memory_order_acquire)) {
@@ -131,14 +131,14 @@ public:
                 // Trigger manual save
                 manualSaveRequested.store(true, std::memory_order_release);
                 bootHandled = true; // Prevent multiple triggers
-                lastActivityTime = millis();
+                lastActivityTime.store((uint32_t)millis(), std::memory_order_relaxed);
             }
         } 
         else if (currentBootState && !lastBootState) { // Button just released
             if (!bootHandled && !wakeUpConsumed && (millis() - bootPressTime < 1000)) {
                 // Short press: cycle mode
                 switchEffectMode(activeEffectMode.load(std::memory_order_acquire) + 1);
-                lastActivityTime = millis();
+                lastActivityTime.store((uint32_t)millis(), std::memory_order_relaxed);
             }
             wakeUpConsumed = false; // Reset wake-up consumption on release
         }

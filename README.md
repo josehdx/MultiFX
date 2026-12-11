@@ -42,8 +42,8 @@ pio run -e lilygo-t-display-s3 -t upload
 ---
 
 ## Firmware Version & Automation Layers
-- **Firmware Release Stamp (`VERSION.txt`):** Canonical SemVer string (`1.0.0`, injected as `-D FW_VERSION` at build time via `scripts/pio_version.py` and auto-bumped on commit via `.githooks/pre-commit` + `scripts/bump_version.py`).
-- **Layer 1 — Build & USB-MSC OTA Deploy (`scripts/deploy_ota.sh`, `.vscode/tasks.json`):** Builds `lilygo-t-display-s3`, verifies `firmware.bin <= 4 MB` (`app0`/`app1`), stages onto the `ffat` USB MSC drive, and ejects cleanly to preserve `nvs`.
+- **Firmware Release Stamp (`VERSION.txt`):** Canonical SemVer string (`1.0.1`, injected as `-D FW_VERSION` at build time via `scripts/pio_version.py` and auto-bumped on commit via `.githooks/pre-commit` + `scripts/bump_version.py`).
+- **Layer 1 — Build, Logged USB-Serial Upload & USB-MSC OTA Deploy (`scripts/upload_fw.sh`, `scripts/deploy_ota.sh`, `.vscode/tasks.json`):** Uploads via USB-Serial (`logs/upload/latest.log`, optional `--monitor` -> `logs/monitor/latest.log`) or stages `firmware.bin <= 4 MB` onto the `ffat` USB MSC drive (`logs/deploy_ota/latest.log`), preserving `nvs`.
 - **Layer 2 — Zero-Hardware Build & Static Gate (`scripts/verify_build.sh`):** Verifies `VERSION.txt` sync, Python/Bash syntax, `pio run -e lilygo-t-display-s3`, `compile_commands.json`, and `cppcheck` on `src/`.
 - **Layer 3 — Host-Native DSP & MIDI Unit Tests (`pio test -e native`, `test/test_native/test_main.cpp`):** Runs pitch LUT, battery curve, MIDI CC routing, ring-buffer wrap, and `NaN`/`Inf` safety checks natively on macOS.
 - **Layer 4 — HIL USB-MIDI Soak & Core-Dump Decoder (`scripts/hil_soak_test.py`, `scripts/decode_coredump.sh`, `[env:lilygo-stress-test]`):** Drives automated USB-MIDI sweeps while asserting zero `audioUnderflows`/`phaseTears`/`>160k` DSP cycles and decodes `0xFF0000` panic core dumps.

@@ -57,21 +57,33 @@ private:
     const char* MONO_ALGOS[5] = {"TD-PSOLA", "YIN SYNTH", "ECKF", "VAR DELAY", "VOCODER"};
 
     void dualPrintf(const char* fmt, ...) {
+#if defined(ENABLE_SERIAL_DEBUG) && ENABLE_SERIAL_DEBUG
         char buf[256];
         va_list args;
         va_start(args, fmt);
         vsnprintf(buf, sizeof(buf), fmt, args);
         va_end(args);
         
-        Serial0.print(buf); 
+        Serial0.print(buf);
+#else
+        (void)fmt;
+#endif
     }
 
     void dualPrintln(const char* str) {
-        Serial0.println(str); 
+#if defined(ENABLE_SERIAL_DEBUG) && ENABLE_SERIAL_DEBUG
+        Serial0.println(str);
+#else
+        (void)str;
+#endif
     }
 
 public:
     void printMetrics(const TelemetryData& data, const char* bleInitStep) {
+#if !defined(ENABLE_SERIAL_DEBUG) || !ENABLE_SERIAL_DEBUG
+        (void)data; (void)bleInitStep;
+        return;
+#endif
         if (millis() - lastPrintTime >= PRINT_INTERVAL_MS) {
             lastPrintTime = millis();
             

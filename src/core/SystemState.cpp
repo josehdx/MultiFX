@@ -25,6 +25,7 @@ float fxParams[10][5] = {
 
 const bool INVERT_PB3 = false;
 
+SemaphoreHandle_t dspLifecycleMutex = nullptr;
 std::atomic<bool> dsp_is_paused{false}, dsp_ack_parked{false}, lut_ack_parked{false}, ui_clear_meters_requested{false}, globalAudioResetRequested{false}, panicResetRequested{false}, bleEnabled{true};
 std::atomic<bool> manualSaveRequested{false};
 
@@ -63,7 +64,7 @@ int dspWriteIndex = 1;
 volatile bool dspNeedsCommit = false;
 std::atomic<bool> dspAckCommit{true};
 
-volatile uint16_t lastActivePedal = 8192;
+std::atomic<uint16_t> lastActivePedal{8192};
 volatile uint8_t activePedalSource = 0; // 0=CC11, 1=PB1, 2=PB2, 3=PB3
 
 volatile float effectMemory[10]={12.0f,-12.0f,0.0f,5.0f,-2.0f,-12.0f,-12.0f,12.0f,0.0f,0.0f}; 
@@ -102,7 +103,7 @@ float fbHpfState=0.0f, feedbackFilter=0.0f;
 std::atomic<int> hardwareSyncMuteFrames{0};
 volatile bool sampleRateToggleRequested=false, pb2ToggleRequested=false;
 
-unsigned long lastActivityTime=0;
+std::atomic<uint32_t> lastActivityTime{0};
 
 std::atomic<float> core0_dsp_load __attribute__((aligned(64))) {0.0f};
 std::atomic<float> core1_ctrl_load __attribute__((aligned(64))) {0.0f};

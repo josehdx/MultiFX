@@ -50,6 +50,13 @@ public:
         return (fabsf(value) < 1e-15f) ? 0.0f : value;
     }
 
+    // Bit-level finite check immune to -ffast-math / -ffinite-math-only elision
+    static inline bool __attribute__((always_inline)) isNonFinite(float value) {
+        uint32_t bits = 0;
+        memcpy(&bits, &value, sizeof(bits));
+        return (bits & 0x7F800000u) == 0x7F800000u;
+    }
+
     static inline float __attribute__((always_inline)) getLfoInterpolated(float phase, const float* lfoLUT) {
         int idx = (int)phase & 1023;
         float frac = phase - (float)idx;
@@ -150,8 +157,8 @@ public:
         float targetPitch, float portamentoCoeff, float* envBuf, float* masterGainBuf, 
         float* inBuf, float* fzOutBuf) 
     {
-        if (__builtin_expect(isnan(input_dc_offset) || isinf(input_dc_offset), 0)) input_dc_offset = 0.0f;
-        if (__builtin_expect(isnan(inputEnvelope) || isinf(inputEnvelope), 0)) inputEnvelope = 0.0f;
+        if (__builtin_expect(isNonFinite(input_dc_offset), 0)) input_dc_offset = 0.0f;
+        if (__builtin_expect(isNonFinite(inputEnvelope), 0)) inputEnvelope = 0.0f;
 
         float localPitch = currentPitch, localDC = input_dc_offset, localEnv = inputEnvelope;
         float localSwell = localSwellGain, localSmVol = smoothedVolGain;

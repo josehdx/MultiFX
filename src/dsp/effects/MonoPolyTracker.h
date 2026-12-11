@@ -28,6 +28,11 @@ private:
     float detectedT0 = 200.0f; // Default safe period (~240 Hz)
     int sweepCounter = 0;
     bool lastVoicedState = false;
+    int ptLag = 0;
+    int ptLagMax = 0;
+    int ptBestLag = 20;
+    float ptR0 = 0.0f;
+    float ptMaxR = 0.0f;
 
     // --- Algo 0: TD-PSOLA State ---
     struct PSOLAGrain {
@@ -91,6 +96,7 @@ public:
         if (pvPhaseWorkspace) memset(pvPhaseWorkspace, 0, 257 * sizeof(float));
         if (pvLastPhase) memset(pvLastPhase, 0, 257 * sizeof(float));
         if (pvSumPhase) memset(pvSumPhase, 0, 257 * sizeof(float));
+        pvInitialized = (dsps_fft2r_init_fc32(NULL, 512) == ESP_OK);
     }
 
     inline void process(float inSample, float targetPitch, float& outSample, float& drySample,
@@ -106,12 +112,15 @@ public:
         // than real-time drains the DMA buffer over a few seconds, completely muting the audio.
         // Scaling the sweep to 512 at 96kHz ensures processing remains under 50% CPU.
         uint32_t currentSr = currentSampleRate.load(std::memory_order_relaxed);
-        int sweepTarget = (currentSr == 96000) ? 512 : 256;
-        
-        if (++sweepCounter >= sweepTarget) {
+        if (algo <= 2) {
+            if (++sweepCounter >= HOP_SIZE) {
+                sweepCounter = 0;
+                int minFreq = (algo == 0) ? (70 + (int)(p2 * 230.0f)) : 70;
+                stepPitchTrackerIncremental(currentSr, minFreq);
+            }
+        } else {
+            ptLag = 0;
             sweepCounter = 0;
-            int minFreq = (algo == 0) ? (70 + (int)(p2 * 230.0f)) : 70;
-            lastVoicedState = trackPitch(currentSr, minFreq);
         }
 
         switch(currentState) {
@@ -161,35 +170,54 @@ public:
     }
 
 private:
-    inline bool trackPitch(uint32_t sr, int minFreq) __attribute__((always_inline)) {
-        int lagMin = sr / 1200; 
-        int lagMax = sr / minFreq;
-        int window = 512;
-        
-        float r0 = 0.0f;
-        for (int i = 0; i < window; i++) {
-            int idx = (writeIdx - window + i + 8192) & 8191; 
-            float val = analysisBuffer[idx];
-            r0 = __builtin_fmaf(val, val, r0);
+    inline void stepPitchTrackerIncremental(uint32_t sr, int minFreq) __attribute__((always_inline)) {
+        if (sr < 24000) sr = 48000;
+        if (minFreq < 70) minFreq = 70;
+        const int stride = (sr == 96000) ? 4 : 2;
+        const int decWin = 128;
+
+        if (ptLag == 0) {
+            ptR0 = 0.0f;
+            for (int i = 0; i < decWin; i++) {
+                uint32_t idx = (uint32_t)(writeIdx - (decWin - i) * stride) & 8191u;
+                float val = analysisBuffer[idx];
+                ptR0 = __builtin_fmaf(val, val, ptR0);
+            }
+            if (ptR0 < 0.01f) {
+                lastVoicedState = false;
+                return;
+            }
+            ptLag = (int)((sr / stride) / 1200);
+            if (ptLag < 1) ptLag = 1;
+            ptLagMax = (int)((sr / stride) / minFreq);
+            ptMaxR = 0.0f;
+            ptBestLag = ptLag;
         }
 
-        if (r0 < 0.01f) return false;
-        
-        float maxR = 0.0f;
-        int bestLag = lagMin;
-
-        for (int lag = lagMin; lag <= lagMax; lag++) {
+        int endLag = (ptLag + 15 <= ptLagMax) ? (ptLag + 15) : ptLagMax;
+        for (int lag = ptLag; lag <= endLag; lag++) {
             float rLag = 0.0f;
-            for (int i = 0; i < window; i++) {
-                int idx1 = (writeIdx - window - lag + i + 8192) & 8191;
-                int idx2 = (writeIdx - window + i + 8192) & 8191;
+            int lagOff = lag * stride;
+            for (int i = 0; i < decWin; i++) {
+                int base = writeIdx - (decWin - i) * stride;
+                uint32_t idx1 = (uint32_t)(base - lagOff) & 8191u;
+                uint32_t idx2 = (uint32_t)base & 8191u;
                 rLag = __builtin_fmaf(analysisBuffer[idx1], analysisBuffer[idx2], rLag);
             }
-            if (rLag > maxR) { maxR = rLag; bestLag = lag; }
+            if (rLag > ptMaxR) { ptMaxR = rLag; ptBestLag = lag; }
         }
 
-        if ((maxR / r0) > 0.85f) { detectedT0 = (float)bestLag; return true; }
-        return false;
+        if (endLag >= ptLagMax) {
+            if (ptR0 > 0.01f && (ptMaxR / ptR0) > 0.85f) {
+                detectedT0 = (float)(ptBestLag * stride);
+                lastVoicedState = true;
+            } else {
+                lastVoicedState = false;
+            }
+            ptLag = 0;
+        } else {
+            ptLag = endLag + 1;
+        }
     }
 
     inline float processTap(uint32_t tapPhase, const float* buffer, int currentWriteIdx, uint32_t windowMask, uint32_t hannIntMult) __attribute__((always_inline)) {
@@ -272,9 +300,9 @@ private:
     }
 
     inline float executeYinSynth(float targetPitch, float T0, float p_wav, float p_gld, float p_oct, float sr) __attribute__((always_inline)) {
-        if (T0 <= 0.1f) return 0.0f;
+        if (T0 <= 0.1f || !(targetPitch > 0.01f && targetPitch < 16.0f)) return 0.0f;
 
-        float F0 = sr / T0; 
+        float F0 = sr / T0;
         if (p_oct > 0.5f) targetPitch = exp2f(roundf(log2f(targetPitch)));
         float F1 = F0 * targetPitch;
 
@@ -363,17 +391,14 @@ private:
         if (++pvHopCounter >= hopSize) {
             pvHopCounter = 0;
             
-            if (!pvInitialized) {
-                dsps_fft2r_init_fc32(NULL, 512);
-                pvInitialized = true;
-            }
+            if (!pvInitialized) return outSample;
 
+            memset(pvMagWorkspace, 0, 257 * sizeof(float));
+            memset(pvPhaseWorkspace, 0, 257 * sizeof(float));
             for (int i = 0; i < 512; i++) {
                 int idx = (pvWriteIdx - 512 + i + 512) & 511;
-                pvWorkspace[i*2] = pvInput[idx] * LUTManager::hannLUT[(i * 8) & 4095]; 
+                pvWorkspace[i*2] = pvInput[idx] * LUTManager::hannLUT[(i * 8) & 4095];
                 pvWorkspace[i*2+1] = 0.0f;
-                pvMagWorkspace[i] = 0.0f;
-                pvPhaseWorkspace[i] = 0.0f;
             }
 
             dsps_fft2r_fc32(pvWorkspace, 512);

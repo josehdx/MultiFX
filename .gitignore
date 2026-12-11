@@ -6,6 +6,7 @@
 .vscode/launch.json
 .vscode/ipch
 compile_commands.json
+logs/
 .DS_Store
 .clinerules
 .aider*

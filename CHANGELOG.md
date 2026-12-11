@@ -1,5 +1,9 @@
 # MultiFX Firmware — Changelog
 
+## [1.0.1] — 2026-12-11
+### Changed
+- Automated pre-commit firmware bump covering `.gitignore`, `.vscode/tasks.json`, `logs/verify_build/verify_build_20261211_184624.log`, `platformio.ini`, `scripts/__pycache__/bump_version.cpython-314.pyc`, `scripts/__pycache__/hil_soak_test.cpython-314.pyc` (+25 more).
+
 ## [1.0.0] — 2026-12-11
 ### Added
 - Canonical `VERSION.txt` release tracking (`-D FW_VERSION` via `scripts/pio_version.py`) and `.githooks/pre-commit` auto-versioning.

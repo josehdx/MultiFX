@@ -35,6 +35,10 @@ public:
                 pitchShiftLUT.store(initialLUT, std::memory_order_relaxed); 
                 
                 pitchShiftLUT_temp = (float*)heap_caps_aligned_alloc(64, 16384 * sizeof(float), MALLOC_CAP_SPIRAM); 
+                if (!hannLUT || !lfoLUT || !synthLUT || !pitchSincLUT ||
+                    !apf1Buffer || !apf2Buffer || !initialLUT || !pitchShiftLUT_temp) {
+                    abort();
+                }
         } 
 
         static void generateStaticTables() { 

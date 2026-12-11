@@ -51,15 +51,8 @@
         },
         {
             "label": "Upload: LilyGO (Preserve NVS)",
-            "type": "process",
-            "command": "${userHome}/.platformio/penv/bin/pio",
-            "args": [
-                "run",
-                "-e",
-                "lilygo-t-display-s3",
-                "-t",
-                "upload"
-            ],
+            "type": "shell",
+            "command": "./scripts/upload_fw.sh",
             "problemMatcher": [
                 "$platformio"
             ],

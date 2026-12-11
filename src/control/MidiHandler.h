@@ -7,33 +7,34 @@
 inline char lastMidiDebug[64] = "MIDI: WAITING FOR PACKET...";
 
 inline bool channelMessageCallback(ChannelMessage cm) {
-    lastActivityTime = millis();
+    lastActivityTime.store((uint32_t)millis(), std::memory_order_relaxed);
     
     snprintf(lastMidiDebug, sizeof(lastMidiDebug), "RX -> H:0x%02X D1:%03d D2:%03d", cm.header, cm.data1, cm.data2);
-    Serial0.println(lastMidiDebug);
+    DBG_PRINTLN(lastMidiDebug);
 
     if (cm.header != 0xB0) return false;
 
     MidiAction action = MidiRouter::parseMessage(cm.data1, cm.data2);
     if (action.event == MidiEvent::NONE) return false;
 
-    int currentMode = activeEffectMode.load(std::memory_order_acquire);
+    int currentMode = (activeEffectMode.load(std::memory_order_acquire) % 10 + 10) % 10;
     
     switch (action.event) {
         case MidiEvent::EXPRESSION_UPDATE: {
-            uint8_t original7Bit = action.val;
+            uint8_t original7Bit = action.val & 0x7F;
+            uint16_t safeRawVal = (action.rawValue < 16384) ? action.rawValue : 16383;
             bool localIsVolMode = false;
             
             {
                 // CRITICAL FIX: Scope the spinlock strictly to variable updates to prevent USB/BLE deadlocks
                 CriticalSectionGuard lock(MidiRouter::paramMux);
-                currentCC11 = action.rawValue;
-                lastActivePedal = action.rawValue;
+                currentCC11 = safeRawVal;
+                lastActivePedal.store(safeRawVal, std::memory_order_release);
                 activePedalSource = 0; // MIDI Active
                 localIsVolMode = isVolumeMode;
                 
                 if (localIsVolMode) {
-                    volumePedalGain = (float)action.rawValue / 16383.0f;
+                    volumePedalGain = (float)safeRawVal / 16383.0f;
                     dspNeedsCommit = true;
                 }
             }
@@ -45,11 +46,11 @@ inline bool channelMessageCallback(ChannelMessage cm) {
                 BluetoothManager::sendMidiToHost(0xB0, 19, original7Bit);
             } else {
                 float* currentLUT = activePitchLUT.load(std::memory_order_acquire);
-                if (currentLUT) pitchShiftFactor.store(currentLUT[action.rawValue], std::memory_order_release);
+                if (currentLUT) pitchShiftFactor.store(currentLUT[safeRawVal], std::memory_order_release);
                 
                 // Transmit Pitch Bend on Channel 4 (14-bit interpolated)
-                Control_Surface.sendPitchBend(Channel_4, action.rawValue);
-                BluetoothManager::sendMidiToHost(0xE3, action.rawValue & 0x7F, (action.rawValue >> 7) & 0x7F);
+                Control_Surface.sendPitchBend(Channel_4, safeRawVal);
+                BluetoothManager::sendMidiToHost(0xE3, safeRawVal & 0x7F, (safeRawVal >> 7) & 0x7F);
             }
             break;
         }
@@ -131,11 +132,11 @@ inline bool channelMessageCallback(ChannelMessage cm) {
                         volumePedalGain = 1.0f; 
                         pedals.lockPB3Whammy(); 
                         currentPB3 = 8192; 
-                        lastActivePedal = 8192;
+                        lastActivePedal.store(8192, std::memory_order_release);
                         activePedalSource = 0;
                     } else {
                         pedals.lockPB3Volume(); 
-                        lastActivePedal = 8192; 
+                        lastActivePedal.store(8192, std::memory_order_release);
                         activePedalSource = 0;
                         volumePedalGain = (float)currentPB3 / 16383.0f;
                     }

@@ -30,14 +30,15 @@ public:
             
             float rFrz = __builtin_fmaf((float)freezeBuffer[idx1] * 3.0517578125e-5f, hannLUT[lut1], (float)freezeBuffer[idx2] * 3.0517578125e-5f * hannLUT[lut2]);
             
+            float safeApf = __builtin_fmaxf(0.0f, __builtin_fminf(apfParam, 0.85f));
             float d1 = apf1Buffer[apf1Idx];
-            float n1 = __builtin_fmaf(apfParam, d1, rFrz + 1e-9f);
-            float a1 = __builtin_fmaf(-apfParam, rFrz, d1);
+            float n1 = DSPEngine::AntiDenormal(__builtin_fmaf(safeApf, d1, rFrz));
+            float a1 = __builtin_fmaf(-safeApf, rFrz, d1);
             apf1Buffer[apf1Idx] = n1; if(++apf1Idx >= 1009) apf1Idx = 0;
             
             float d2 = apf2Buffer[apf2Idx];
-            float n2 = __builtin_fmaf(apfParam, d2, a1 + 1e-9f);
-            float a2 = __builtin_fmaf(-apfParam, a1, d2);
+            float n2 = DSPEngine::AntiDenormal(__builtin_fmaf(safeApf, d2, a1));
+            float a2 = __builtin_fmaf(-safeApf, a1, d2);
             apf2Buffer[apf2Idx] = n2; if(++apf2Idx >= 863) apf2Idx = 0;
             
             fzOutNode = a2 * frzRamp;

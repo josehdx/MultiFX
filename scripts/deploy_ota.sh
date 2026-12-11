@@ -10,19 +10,37 @@ MAX_APP_BYTES=4194304  # 0x400000 (4 MB) app0 / app1 partition limit in partitio
 VOLUME_PATH=""
 SKIP_BUILD=0
 NO_EJECT=0
+NO_LOG=0
+ORIG_ARGS=("$@")
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --volume)     VOLUME_PATH="${2:?Missing mount path for --volume}"; shift 2 ;;
     --skip-build) SKIP_BUILD=1; shift ;;
     --no-eject)   NO_EJECT=1; shift ;;
+    --no-log)     NO_LOG=1; shift ;;
     -h|--help)
-      echo "Usage: $0 [--volume /Volumes/MULTIFX] [--skip-build] [--no-eject]"
+      echo "Usage: $0 [--volume /Volumes/MULTIFX] [--skip-build] [--no-eject] [--no-log]"
       exit 0 ;;
     *)
       echo "[ERROR] Unknown argument: $1" >&2; exit 2 ;;
   esac
 done
+
+if [[ $NO_LOG -eq 0 && "${MULTIFX_OTA_LOGGED:-0}" != "1" ]]; then
+  LOG_DIR="$REPO_ROOT/logs/deploy_ota"
+  mkdir -p "$LOG_DIR"
+  LOG_TS="$(date '+%Y%m%d_%H%M%S')"
+  LOG_FILE="$LOG_DIR/deploy_ota_${LOG_TS}.log"
+  LATEST_LOG="$LOG_DIR/latest.log"
+  ln -sf "$(basename "$LOG_FILE")" "$LATEST_LOG"
+  set +e
+  MULTIFX_OTA_LOGGED=1 "$0" ${ORIG_ARGS[@]+"${ORIG_ARGS[@]}"} 2>&1 | tee "$LOG_FILE"
+  PIPE_RC=${PIPESTATUS[0]}
+  set -e
+  echo "[LOG] Saved: $LOG_FILE (latest: $LATEST_LOG)"
+  exit "$PIPE_RC"
+fi
 
 FW_VER="$(tr -d "[:space:]" < "$REPO_ROOT/VERSION.txt" 2>/dev/null || echo "1.0.0")"
 BIN_PATH="$REPO_ROOT/.pio/build/$ENV_NAME/firmware.bin"

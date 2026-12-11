@@ -21,25 +21,35 @@ static void IRAM_ATTR LUTUpdateTask(void * pvParameters) {
         }
 
         if (asyncLutUpdateRequested.exchange(false, std::memory_order_acq_rel)) {
-            DSPCoreState* activeDSP = dspActiveState.load(std::memory_order_acquire);
             float safeEffectMemory[10];
+            bool localCp = false;
+            bool localW = false;
+            int localMode = 0;
+            int localFbIdx = 0;
 
             {
                 CriticalSectionGuard lock(MidiRouter::paramMux);
+                localCp = isCapoMode;
+                localW = isWhammyActive;
+                localMode = activeEffectMode.load(std::memory_order_relaxed);
+                localFbIdx = feedbackIntervalIdx.load(std::memory_order_relaxed);
                 for(int i=0; i<10; i++) safeEffectMemory[i] = effectMemory[i];
             }
             
             float* currentLUT = activePitchLUT.load(std::memory_order_acquire);
             float* targetLUT = (currentLUT == pitchLutBufferA) ? pitchLutBufferB : pitchLutBufferA;
             
-            LUTManager::updateDynamicLUT(activeDSP->cp, activeDSP->w, activeDSP->activeMode, safeEffectMemory, activeDSP->fbIdx, currentSampleRate.load(std::memory_order_acquire));
+            LUTManager::updateDynamicLUT(localCp, localW, localMode, safeEffectMemory, localFbIdx, currentSampleRate.load(std::memory_order_acquire));
             
             float* sourceLUT = LUTManager::pitchShiftLUT.load(std::memory_order_acquire);
             if(sourceLUT && targetLUT) { memcpy(targetLUT, sourceLUT, 16384 * sizeof(float)); }
             
             std::atomic_thread_fence(std::memory_order_release);
-            activePitchLUT.store(targetLUT, std::memory_order_release);
-            pitchShiftFactor.store(targetLUT[constrain(lastActivePedal, 0, 16383)], std::memory_order_release);
+            if (targetLUT) {
+                activePitchLUT.store(targetLUT, std::memory_order_release);
+                uint16_t ped = lastActivePedal.load(std::memory_order_acquire);
+                pitchShiftFactor.store(targetLUT[(ped < 16384) ? ped : 16383], std::memory_order_release);
+            }
         }
 
         vTaskDelay(pdMS_TO_TICKS(15));

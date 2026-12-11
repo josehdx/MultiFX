@@ -46,11 +46,18 @@ void setup() {
 
     Serial.begin(115200);
     BoardHAL::init();
+
+    if (!dspLifecycleMutex) {
+        dspLifecycleMutex = xSemaphoreCreateMutex();
+    }
     
     // Check and apply OTA update with live TFT on-screen feedback
     FirmwareManager::checkAndApplyUpdate();
     
-    USBMscManager::init();
+    pinMode(BOOT_SENSE_PIN, INPUT_PULLUP);
+    if (digitalRead(BOOT_SENSE_PIN) == LOW) {
+        USBMscManager::init();
+    }
     
     SystemBootloader::run();
 }
@@ -62,7 +69,11 @@ void loop() {
     BluetoothManager::process();
 #endif
 
-    if(millis() - lastActivityTime > LIGHT_SLEEP_TIMEOUT) goToLightSleep();
+    {
+        uint32_t lastAct = lastActivityTime.load(std::memory_order_relaxed);
+        uint32_t nowMs   = (uint32_t)millis();
+        if ((int32_t)(nowMs - lastAct) > (int32_t)LIGHT_SLEEP_TIMEOUT) goToLightSleep();
+    }
 
 #if !ENABLE_STRESS_TESTER
     BoardHAL::fetchADC(multifx_adc_handle, isAdcPaused, latestPB1, latestPB2, latestPB3, latestPar1, latestBat);
@@ -143,6 +154,7 @@ void loop() {
                            0, false, latestBat, isMonoPolyActive.load(std::memory_order_acquire), uiDebugMessage);
         vTaskDelay(pdMS_TO_TICKS(50)); // Allow time for the SPI bus to paint the TFT
 #endif
+        if (dspLifecycleMutex) xSemaphoreTake(dspLifecycleMutex, portMAX_DELAY);
         dsp_is_paused.store(true, std::memory_order_release);
         while(!dsp_ack_parked.load(std::memory_order_acquire) || !lut_ack_parked.load(std::memory_order_acquire)) {
               vTaskDelay(pdMS_TO_TICKS(1));
@@ -175,7 +187,7 @@ void loop() {
                            
         settingsNeedSaving = false;
         
-        I2SManager::initChannels(BoardHAL::getI2SConfig(currentSampleRate.load(std::memory_order_acquire)), HOP_SIZE);
+        bool i2sOk = I2SManager::initChannels(BoardHAL::getI2SConfig(currentSampleRate.load(std::memory_order_acquire)), HOP_SIZE);
         memset(delayBuffer, 0, MAX_BUFFER_SIZE * sizeof(int16_t));
         memset(sramPitchLow, 0, SRAM_PITCH_BUF_SIZE * sizeof(int16_t));
         memset(sramPitchHigh, 0, SRAM_PITCH_BUF_SIZE * sizeof(int16_t));
@@ -186,7 +198,7 @@ void loop() {
         vTaskDelay(pdMS_TO_TICKS(30)); 
         
         // CRITICAL FIX: Enable hardware DMA *before* unparking the task
-        I2SManager::enableChannels();
+        if (i2sOk) I2SManager::enableChannels();
         
         hardwareSyncMuteFrames.store((currentSampleRate.load(std::memory_order_acquire) / HOP_SIZE) * 0.40f, std::memory_order_release);
         
@@ -202,11 +214,10 @@ void loop() {
         while(dsp_ack_parked.load(std::memory_order_acquire) || lut_ack_parked.load(std::memory_order_acquire)) {
               vTaskDelay(pdMS_TO_TICKS(1));
         }
+        if (dspLifecycleMutex) xSemaphoreGive(dspLifecycleMutex);
     }
 
-    if (panicResetRequested.load(std::memory_order_acquire)) {
-        panicResetRequested.store(false, std::memory_order_release);
-    }
+    // panicResetRequested is cleared exclusively by Core 0 in AudioPipeline::handlePanicReset()
     
     vTaskDelay(pdMS_TO_TICKS(5));
 }

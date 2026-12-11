@@ -11,6 +11,7 @@
 
 #include <atomic>
 #include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
 #include "driver/i2s_std.h"
 #include "esp_adc/adc_continuous.h"
 #include "esp_pm.h"
@@ -20,10 +21,10 @@
 #include <NimBLEDevice.h>
 #include "PedalManager.h"
 #include "SettingsManager.h"
+#define HOP_SIZE 64
+
 #include "DSPEngine.h"
 #include "MonoPolyTracker.h"
-
-#define HOP_SIZE 64
 #define MAX_BUFFER_SIZE 65536
 #define BUFFER_MASK 0xFFFF
 #define FB_BUFFER_SIZE 8192
@@ -66,6 +67,7 @@ extern float fxParams[10][5];
 
 extern const bool INVERT_PB3;
 
+extern SemaphoreHandle_t dspLifecycleMutex;
 extern std::atomic<bool> dsp_is_paused, dsp_ack_parked, lut_ack_parked, ui_clear_meters_requested, globalAudioResetRequested, panicResetRequested, bleEnabled;
 extern std::atomic<bool> manualSaveRequested;
 
@@ -102,7 +104,7 @@ extern int dspWriteIndex;
 extern volatile bool dspNeedsCommit;
 extern std::atomic<bool> dspAckCommit;
 
-extern volatile uint16_t lastActivePedal;
+extern std::atomic<uint16_t> lastActivePedal;
 extern volatile uint8_t activePedalSource; // 0=CC11, 1=PB1, 2=PB2, 3=PB3
 
 extern volatile float effectMemory[10]; 
@@ -141,7 +143,7 @@ extern float fbHpfState, feedbackFilter;
 extern std::atomic<int> hardwareSyncMuteFrames;
 extern volatile bool sampleRateToggleRequested, pb2ToggleRequested;
 
-extern unsigned long lastActivityTime;
+extern std::atomic<uint32_t> lastActivityTime;
 
 extern std::atomic<float> core0_dsp_load, core1_ctrl_load;
 extern std::atomic<uint32_t> max_loop_latency_ms;

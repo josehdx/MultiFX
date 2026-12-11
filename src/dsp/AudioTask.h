@@ -11,10 +11,6 @@ static void IRAM_ATTR __attribute__((optimize("Ofast"))) AudioDSPTask(void * pvP
       }
 
     dsp_ready_for_i2s.store(true, std::memory_order_release);
-    
-    while (I2SManager::rx_chan == NULL || I2SManager::tx_chan == NULL) {
-        vTaskDelay(pdMS_TO_TICKS(1));
-    }
 
     for(;;) {
 #ifdef ENABLE_ADVANCED_TELEMETRY
@@ -37,7 +33,7 @@ static void IRAM_ATTR __attribute__((optimize("Ofast"))) AudioDSPTask(void * pvP
         
         if (I2SManager::rx_chan != NULL && I2SManager::tx_chan != NULL) {
             uint32_t t0 = xthal_get_ccount();
-            rx_err = i2s_channel_read((i2s_chan_handle_t)I2SManager::rx_chan, i2s_in_block, HOP_SIZE*8, &bytesRead, portMAX_DELAY);
+            rx_err = i2s_channel_read((i2s_chan_handle_t)I2SManager::rx_chan, i2s_in_block, HOP_SIZE*8, &bytesRead, pdMS_TO_TICKS(50));
             uint32_t rx_c = xthal_get_ccount() - t0;
             
             // Log Peak CPU Cycles for the hardware read
@@ -93,7 +89,7 @@ static void IRAM_ATTR __attribute__((optimize("Ofast"))) AudioDSPTask(void * pvP
                 size_t bytesWrittenCount = 0;
                 if (I2SManager::tx_chan != NULL) {
                     uint32_t t4 = xthal_get_ccount();
-                    esp_err_t tx_err = i2s_channel_write((i2s_chan_handle_t)I2SManager::tx_chan, i2s_out_block, framesRead*8, &bytesWrittenCount, portMAX_DELAY);
+                    esp_err_t tx_err = i2s_channel_write((i2s_chan_handle_t)I2SManager::tx_chan, i2s_out_block, framesRead*8, &bytesWrittenCount, pdMS_TO_TICKS(50));
                     uint32_t tx_c = xthal_get_ccount() - t4;
                     
                     // Log Peak CPU Cycles for the hardware write buffer wait
@@ -112,7 +108,7 @@ static void IRAM_ATTR __attribute__((optimize("Ofast"))) AudioDSPTask(void * pvP
                 memset(i2s_out_block, 0, HOP_SIZE * 8);
                 size_t dummyBytes = 0;
                 if (I2SManager::tx_chan != NULL) {
-                    i2s_channel_write((i2s_chan_handle_t)I2SManager::tx_chan, i2s_out_block, HOP_SIZE * 8, &dummyBytes, portMAX_DELAY);
+                    i2s_channel_write((i2s_chan_handle_t)I2SManager::tx_chan, i2s_out_block, HOP_SIZE * 8, &dummyBytes, pdMS_TO_TICKS(50));
                 }
             }
         } else {

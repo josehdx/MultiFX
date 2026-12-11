@@ -2,9 +2,12 @@
 #define BLUETOOTH_MANAGER_H
 
 #include <Arduino.h>
+#include <atomic>
 #include <NimBLEDevice.h>
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
+#include "freertos/semphr.h"
+#include "freertos/task.h"
 
 inline char bleEventDebug[64] = "BLE: IDLE";
 inline char bleScanDebug[64]  = "SCAN: LISTENING...";
@@ -37,12 +40,15 @@ public:
 
 private:
     static inline NimBLEAddress targetAddress;
-    static inline volatile bool hasTarget = false;
+    static inline std::atomic<bool> hasTarget{false};
     static inline volatile bool targetIsPedal = false;
     static inline volatile bool clientIsPedal = false;
+    static inline std::atomic<bool> clientDisconnectPending{false};
+    static inline SemaphoreHandle_t bleClientCharMutex = nullptr;
+    static inline TaskHandle_t bleConnTaskHandle = nullptr;
     
     static inline unsigned long reconnectLockoutUntil = 0;
-    static inline unsigned long clientConnectTimestamp = 0;
+    static inline std::atomic<unsigned long> clientConnectTimestamp{0};
     
     static inline uint16_t hostServerConnHandle = 0xFFFF;
     static inline uint16_t pedalServerConnHandle = 0xFFFF;
@@ -82,6 +88,7 @@ private:
     }
 
     static void dualLog(const char* fmt, ...) {
+#if defined(ENABLE_SERIAL_DEBUG) && ENABLE_SERIAL_DEBUG
         char buf[256];
         va_list args;
         va_start(args, fmt);
@@ -89,6 +96,25 @@ private:
         va_end(args);
         
         Serial0.print(buf);
+#else
+        (void)fmt;
+#endif
+    }
+
+    static bool containsIgnoreCase(const char* haystack, const char* needle) {
+        if (!haystack || !needle || !*needle) return false;
+        for (; *haystack; ++haystack) {
+            const char* h = haystack;
+            const char* n = needle;
+            while (*h && *n) {
+                char ch = (*h >= 'a' && *h <= 'z') ? (char)(*h - 32) : *h;
+                char cn = (*n >= 'a' && *n <= 'z') ? (char)(*n - 32) : *n;
+                if (ch != cn) break;
+                ++h; ++n;
+            }
+            if (!*n) return true;
+        }
+        return false;
     }
 
     static bool isPedalAddress(const std::string& addrStr) {
@@ -118,7 +144,7 @@ private:
         }
 
         // Ignore discovery if cooling down from a connection event or already have a target
-        if (hasTarget || (pClient && pClient->isConnected()) || millis() - lastConnectionEventTime < 2000) return;
+        if (hasTarget.load(std::memory_order_acquire) || (pClient && pClient->isConnected()) || millis() - lastConnectionEventTime < 2000) return;
 
         // Prevent targeting if at connection capacity
         int activeConnections = (pServer ? pServer->getConnectedCount() : 0) + (pClient && pClient->isConnected() ? 1 : 0);
@@ -128,16 +154,15 @@ private:
         bool isAmp = false;
         
         if (nameStr.length() > 0) {
-            String upper = nameStr.c_str();
-            upper.toUpperCase();
-            if (upper.indexOf("CHOCOLATE") != -1 || upper.indexOf("M-VAVE") != -1 ||
-                upper.indexOf("FOOTCTRL") != -1  || upper.indexOf("FOOT") != -1   ||
-                upper.indexOf("PEDAL") != -1) {
+            const char* nameCStr = nameStr.c_str();
+            if (containsIgnoreCase(nameCStr, "CHOCOLATE") || containsIgnoreCase(nameCStr, "M-VAVE") ||
+                containsIgnoreCase(nameCStr, "FOOTCTRL")  || containsIgnoreCase(nameCStr, "FOOT")   ||
+                containsIgnoreCase(nameCStr, "PEDAL")) {
                 isPedal = true;
-            } else if (upper.indexOf("NUX") != -1    || upper.indexOf("MIGHTY") != -1 ||
-                       upper.indexOf("CUBE") != -1   || upper.indexOf("AMP") != -1) {
+            } else if (containsIgnoreCase(nameCStr, "NUX")    || containsIgnoreCase(nameCStr, "MIGHTY") ||
+                       containsIgnoreCase(nameCStr, "CUBE")   || containsIgnoreCase(nameCStr, "AMP")) {
                 isAmp = true;
-            } else if (upper.indexOf("MIDI") != -1 || upper.indexOf("CTRL") != -1) {
+            } else if (containsIgnoreCase(nameCStr, "MIDI") || containsIgnoreCase(nameCStr, "CTRL")) {
                 if (isPedalAddress(addrStr)) isPedal = true;
                 else isAmp = true;
             }
@@ -160,12 +185,12 @@ private:
         if (isAmp && isNuxConnected) return;
 
         if (isPedal || isAmp) {
-            hasTarget = true;
             targetIsPedal = isPedal;
             targetAddress = advertisedDevice->getAddress();
             strlcpy(bleTargetStr, nameStr.length() > 0 ? nameStr.c_str() : addrStr.c_str(), sizeof(bleTargetStr));
             snprintf(bleEventDebug, sizeof(bleEventDebug), "TARGET: %s", isPedal ? "PEDAL" : "AMP");
-            clientConnectTimestamp = millis() + 500;
+            clientConnectTimestamp.store(millis() + 500, std::memory_order_relaxed);
+            hasTarget.store(true, std::memory_order_release);
             
             if (NimBLEDevice::getScan()->isScanning()) {
                 NimBLEDevice::getScan()->stop();
@@ -196,8 +221,8 @@ public:
         }
 
         void onDisconnect(NimBLEClient* client, int reason) override {
-            pClientRemoteChar = nullptr;
-            hasTarget = false;
+            clientDisconnectPending.store(true, std::memory_order_release);
+            hasTarget.store(false, std::memory_order_release);
             lastConnectionEventTime = millis();
             
             NimBLEDevice::whiteListRemove(client->getPeerAddress());
@@ -227,8 +252,8 @@ public:
     static inline ClientCallbacks clientCB;
 
     static void pedalNotifyCallback(NimBLERemoteCharacteristic* pChar, uint8_t* pData, size_t length, bool isNotify) {
-        if (length >= 5) {
-            BleMidiPacket pkt = {pData[2], pData[3], pData[4]};
+        if (length >= 5 && (pData[2] & 0x80) && !(pData[3] & 0x80) && !(pData[4] & 0x80)) {
+            BleMidiPacket pkt = {pData[2], (uint8_t)(pData[3] & 0x7F), (uint8_t)(pData[4] & 0x7F)};
             if (bleMidiQueue) xQueueSend(bleMidiQueue, &pkt, 0);
         }
     }
@@ -253,9 +278,9 @@ public:
             std::string addrStr = connInfo.getAddress().toString();
             lastConnectionEventTime = millis();
             
-            if (isPedalAddress(addrStr) || (hasTarget && targetIsPedal && addrStr == targetAddress.toString())) {
+            if (isPedalAddress(addrStr) || (hasTarget.load(std::memory_order_acquire) && targetIsPedal && addrStr == targetAddress.toString())) {
                 isMvaveConnected = true;
-                hasTarget = false;
+                hasTarget.store(false, std::memory_order_release);
                 pedalServerConnHandle = connHandle;
                 strlcpy(blePedalStatusStr, "CONN", sizeof(blePedalStatusStr));
                 snprintf(bleEventDebug, sizeof(bleEventDebug), "PEDAL (SERVER)!");
@@ -301,9 +326,10 @@ public:
             NimBLEAttValue val = pChar->getValue();
             if (val.length() >= 5) {
                 const uint8_t* pData = val.data();
+                if (!(pData[2] & 0x80) || (pData[3] & 0x80) || (pData[4] & 0x80)) return;
                 uint8_t header = pData[2];
-                uint8_t data1  = pData[3];
-                uint8_t data2  = pData[4];
+                uint8_t data1  = pData[3] & 0x7F;
+                uint8_t data2  = pData[4] & 0x7F;
 
                 if (!isMvaveConnected && connInfo.getConnHandle() == hostServerConnHandle) {
                     if (header == 0xB0 || (header & 0xF0) == 0xC0) {
@@ -325,9 +351,125 @@ public:
     };
     static inline ServerCharCallbacks serverCharCB;
 
+    static void bleConnectWorkerTask(void* pvParameters) {
+        (void)pvParameters;
+        unsigned long lastAdvCall = 0;
+        unsigned long lastScanCall = 0;
+
+        for (;;) {
+            if (clientDisconnectPending.exchange(false, std::memory_order_acq_rel)) {
+                if (bleClientCharMutex) xSemaphoreTake(bleClientCharMutex, portMAX_DELAY);
+                pClientRemoteChar = nullptr;
+                if (bleClientCharMutex) xSemaphoreGive(bleClientCharMutex);
+            }
+
+            int activeConnections = (pServer ? pServer->getConnectedCount() : 0) + (pClient && pClient->isConnected() ? 1 : 0);
+            if (activeConnections >= 2) {
+                if (NimBLEDevice::getScan()->isScanning()) NimBLEDevice::getScan()->stop();
+                if (pServer && NimBLEDevice::getAdvertising()->isAdvertising()) NimBLEDevice::getAdvertising()->stop();
+                vTaskDelay(pdMS_TO_TICKS(50));
+                continue;
+            }
+
+            if (millis() - lastConnectionEventTime < 2000) {
+                vTaskDelay(pdMS_TO_TICKS(25));
+                continue;
+            }
+
+            if (((isMvaveConnected && isHostConnected) || (isMvaveConnected && isNuxConnected)) && 
+                 NimBLEDevice::getScan()->isScanning()) {
+                NimBLEDevice::getScan()->stop();
+            }
+
+            if (pServer && pServer->getConnectedCount() < 2) {
+                if (!NimBLEDevice::getAdvertising()->isAdvertising() && (millis() - lastAdvCall > 2000)) {
+                    NimBLEDevice::getAdvertising()->start();
+                    lastAdvCall = millis();
+                }
+            } else {
+                lastAdvCall = millis();
+            }
+
+            bool clientConnected = (pClient && pClient->isConnected());
+            bool targetReady = hasTarget.load(std::memory_order_acquire);
+
+            if (!targetReady && !clientConnected && millis() >= reconnectLockoutUntil && (!isMvaveConnected || !isNuxConnected)) {
+                if (!NimBLEDevice::getScan()->isScanning() && (millis() - lastScanCall > 2000)) {
+                    NimBLEDevice::getScan()->start(0, false, true);
+                    lastScanCall = millis();
+                }
+            } else {
+                lastScanCall = millis();
+            }
+
+            if (targetReady && !clientConnected && (int32_t)(millis() - clientConnectTimestamp.load(std::memory_order_acquire)) >= 0) {
+                NimBLEAddress localAddr = targetAddress;
+                hasTarget.store(false, std::memory_order_release);
+
+                if (NimBLEDevice::getScan()->isScanning()) {
+                    NimBLEDevice::getScan()->stop();
+                }
+                vTaskDelay(pdMS_TO_TICKS(150));
+
+                snprintf(bleEventDebug, sizeof(bleEventDebug), "CONNECTING...");
+                dualLog("[BLE PROCESS] Connecting to peripheral [%s]...\n", localAddr.toString().c_str());
+
+                if (!pClient) {
+                    pClient = NimBLEDevice::createClient();
+                    pClient->setClientCallbacks(&clientCB, false);
+                    pClient->setConnectionParams(12, 40, 0, 500);
+                    pClient->setConnectTimeout(5000);
+                }
+
+                clientDisconnectPending.store(false, std::memory_order_release);
+
+                if (pClient->connect(localAddr)) {
+                    vTaskDelay(pdMS_TO_TICKS(150));
+
+                    if (pClient->isConnected() && !clientDisconnectPending.load(std::memory_order_acquire)) {
+                        NimBLERemoteService* pSvc = pClient->getService(midiServiceUUID);
+                        if (pSvc && pClient->isConnected() && !clientDisconnectPending.load(std::memory_order_acquire)) {
+                            NimBLERemoteCharacteristic* pChar = pSvc->getCharacteristic(midiCharUUID);
+                            if (pChar && pClient->isConnected() && !clientDisconnectPending.load(std::memory_order_acquire)) {
+                                if (bleClientCharMutex) xSemaphoreTake(bleClientCharMutex, portMAX_DELAY);
+                                if (pClient->isConnected() && !clientDisconnectPending.load(std::memory_order_acquire)) {
+                                    pClientRemoteChar = pChar;
+                                }
+                                if (bleClientCharMutex) xSemaphoreGive(bleClientCharMutex);
+
+                                if (pChar->canNotify()) {
+                                    pChar->subscribe(true, pedalNotifyCallback);
+                                }
+                                snprintf(bleEventDebug, sizeof(bleEventDebug), "LINKED!");
+                                dualLog("[BLE PROCESS] >>> PERIPHERAL MIDI READY! <<<\n");
+                            } else {
+                                snprintf(bleEventDebug, sizeof(bleEventDebug), "NO CHAR");
+                                if (pClient->isConnected()) pClient->disconnect();
+                            }
+                        } else {
+                            snprintf(bleEventDebug, sizeof(bleEventDebug), "NO SVC");
+                            if (pClient->isConnected()) pClient->disconnect();
+                        }
+                    }
+                } else {
+                    int err = pClient->getLastError();
+                    int hciCode = err & 0xFF;
+                    snprintf(bleEventDebug, sizeof(bleEventDebug), "FAIL (0x%02X)", hciCode);
+                    dualLog("[BLE ERROR] Connection failed (rc: 0x%02X - %s).\n", hciCode, getHciReasonString(hciCode));
+                    lastConnectionEventTime = millis();
+                }
+            }
+
+            vTaskDelay(pdMS_TO_TICKS(25));
+        }
+    }
+
     static void initDualRole() {
         if (bleMidiQueue == nullptr) {
             bleMidiQueue = xQueueCreate(64, sizeof(BleMidiPacket));
+        }
+        if (bleClientCharMutex == nullptr) {
+            bleClientCharMutex = xSemaphoreCreateMutex();
         }
 
         strlcpy(bleInitStep, "1: NimBLE init()", sizeof(bleInitStep));
@@ -386,6 +528,10 @@ public:
             strlcpy(bleInitStep, "ERR: SCAN FAILED", sizeof(bleInitStep));
             dualLog("[BLE ERR] Scanner failed to start.\n");
         }
+
+        if (bleConnTaskHandle == nullptr) {
+            xTaskCreatePinnedToCore(bleConnectWorkerTask, "BLE_Conn", 4096, nullptr, 1, &bleConnTaskHandle, 1);
+        }
     }
 
     static void sendMidiToHost(uint8_t header, uint8_t data1, uint8_t data2) {
@@ -395,8 +541,14 @@ public:
             pServerChar->notify(packet, 5, false);
         }
         
-        if (isNuxConnected && pClientRemoteChar) {
-            pClientRemoteChar->writeValue(packet, 5, false);
+        if (isNuxConnected && !clientDisconnectPending.load(std::memory_order_acquire)) {
+            if (!bleClientCharMutex || xSemaphoreTake(bleClientCharMutex, pdMS_TO_TICKS(5)) == pdTRUE) {
+                if (isNuxConnected && !clientDisconnectPending.load(std::memory_order_acquire) &&
+                    pClient && pClient->isConnected() && pClientRemoteChar) {
+                    pClientRemoteChar->writeValue(packet, 5, false);
+                }
+                if (bleClientCharMutex) xSemaphoreGive(bleClientCharMutex);
+            }
         }
     }
 
@@ -445,90 +597,7 @@ public:
             }
         }
 
-        int activeConnections = (pServer ? pServer->getConnectedCount() : 0) + (pClient && pClient->isConnected() ? 1 : 0);
-        if (activeConnections >= 2) {
-            if (NimBLEDevice::getScan()->isScanning()) NimBLEDevice::getScan()->stop();
-            if (pServer && NimBLEDevice::getAdvertising()->isAdvertising()) NimBLEDevice::getAdvertising()->stop();
-            return;
-        }
-
-        if (millis() - lastConnectionEventTime < 2000) return;
-
-        if (((isMvaveConnected && isHostConnected) || (isMvaveConnected && isNuxConnected)) && 
-             NimBLEDevice::getScan()->isScanning()) {
-            NimBLEDevice::getScan()->stop();
-        }
-
-        static unsigned long lastAdvCall = 0;
-        if (pServer && pServer->getConnectedCount() < 2) {
-            if (!NimBLEDevice::getAdvertising()->isAdvertising() && (millis() - lastAdvCall > 2000)) {
-                NimBLEDevice::getAdvertising()->start();
-                lastAdvCall = millis();
-            }
-        } else {
-            lastAdvCall = millis(); 
-        }
-
-        static unsigned long lastScanCall = 0;
-        bool clientConnected = (pClient && pClient->isConnected());
-        
-        // Scan if client is not connected and we still need a peripheral (pedal or Nux)
-        if (!hasTarget && !clientConnected && millis() >= reconnectLockoutUntil && (!isMvaveConnected || !isNuxConnected)) {
-            if (!NimBLEDevice::getScan()->isScanning() && (millis() - lastScanCall > 2000)) {
-                NimBLEDevice::getScan()->start(0, false, true);
-                lastScanCall = millis();
-            }
-        } else {
-            lastScanCall = millis(); 
-        }
-
-        if (hasTarget && !clientConnected && millis() >= clientConnectTimestamp) {
-            if (NimBLEDevice::getScan()->isScanning()) {
-                NimBLEDevice::getScan()->stop();
-            }
-            vTaskDelay(pdMS_TO_TICKS(150));
-
-            snprintf(bleEventDebug, sizeof(bleEventDebug), "CONNECTING...");
-            dualLog("[BLE PROCESS] Connecting to peripheral [%s]...\n", targetAddress.toString().c_str());
-
-            if (!pClient) {
-                pClient = NimBLEDevice::createClient();
-                pClient->setClientCallbacks(&clientCB, false);
-                pClient->setConnectionParams(12, 40, 0, 500);
-                pClient->setConnectTimeout(5000);
-            }
-
-            hasTarget = false;
-
-            if (pClient->connect(targetAddress)) {
-                vTaskDelay(pdMS_TO_TICKS(150));
-                
-                NimBLERemoteService* pSvc = pClient->getService(midiServiceUUID);
-                if (pSvc) {
-                    NimBLERemoteCharacteristic* pChar = pSvc->getCharacteristic(midiCharUUID);
-                    if (pChar) {
-                        pClientRemoteChar = pChar;
-                        if (pChar->canNotify()) {
-                            pChar->subscribe(true, pedalNotifyCallback);
-                        }
-                        snprintf(bleEventDebug, sizeof(bleEventDebug), "LINKED!");
-                        dualLog("[BLE PROCESS] >>> PERIPHERAL MIDI READY! <<<\n");
-                    } else {
-                        snprintf(bleEventDebug, sizeof(bleEventDebug), "NO CHAR");
-                        pClient->disconnect();
-                    }
-                } else {
-                    snprintf(bleEventDebug, sizeof(bleEventDebug), "NO SVC");
-                    pClient->disconnect();
-                }
-            } else {
-                int err = pClient->getLastError();
-                int hciCode = err & 0xFF;
-                snprintf(bleEventDebug, sizeof(bleEventDebug), "FAIL (0x%02X)", hciCode);
-                dualLog("[BLE ERROR] Connection failed (rc: 0x%02X - %s).\n", hciCode, getHciReasonString(hciCode));
-                lastConnectionEventTime = millis();
-            }
-        }
+        // Blocking BLE scan/adv/connect state machine runs off loopTask on bleConnectWorkerTask
     }
 };
 

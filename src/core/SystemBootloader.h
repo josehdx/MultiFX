@@ -17,7 +17,8 @@
 class SystemBootloader {
 public:
     static void run() {
-        Serial0.println("[INIT 1/8] Initializing NVS Flash...");
+        if (!dspLifecycleMutex) dspLifecycleMutex = xSemaphoreCreateMutex();
+        DBG_PRINTLN("[INIT 1/8] Initializing NVS Flash...");
         esp_err_t err = nvs_flash_init();
         if (err == ESP_ERR_NVS_NO_FREE_PAGES || err == ESP_ERR_NVS_NEW_VERSION_FOUND) {
             ESP_ERROR_CHECK(nvs_flash_erase());
@@ -28,7 +29,7 @@ public:
         
         isKnobEditMode = preferences.getBool("knobEditMode", false);
         
-        Serial0.println("[INIT 2/8] Setting up Control Surface MIDI & Bluetooth...");
+        DBG_PRINTLN("[INIT 2/8] Setting up Control Surface MIDI & Bluetooth...");
         if (!isKnobEditMode) {
             Control_Surface >> pipes >> usbmidi;
             usbmidi >> pipes >> Control_Surface;
@@ -43,11 +44,14 @@ public:
             Control_Surface.begin();
         }
 
-        Serial0.println("[INIT 3/8] Allocating System Tables, Audio Buffers & Task Stacks...");
+        DBG_PRINTLN("[INIT 3/8] Allocating System Tables, Audio Buffers & Task Stacks...");
         dspTaskStack = (StackType_t*)heap_caps_aligned_alloc(16, 8192, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
         dspTaskTCB = (StaticTask_t*)heap_caps_aligned_alloc(16, sizeof(StaticTask_t), MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
         lutTaskStack = (StackType_t*)heap_caps_aligned_alloc(16, 3072, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
         lutTaskTCB   = (StaticTask_t*)heap_caps_aligned_alloc(16, sizeof(StaticTask_t), MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+        if (!dspTaskStack || !dspTaskTCB || !lutTaskStack || !lutTaskTCB) {
+            abort();
+        }
 
         LUTManager::allocateAll();
         LUTManager::generateStaticTables();
@@ -59,10 +63,10 @@ public:
         
         padVectorFilter.setLPF(1200.0f, (float)loadedSr);
 
-        Serial0.println("[INIT 4/8] Setting up Analog Inputs...");
+        DBG_PRINTLN("[INIT 4/8] Setting up Analog Inputs...");
         analogReadResolution(12);
 
-        Serial0.println("[INIT 5/8] Configuring Power Lock...");
+        DBG_PRINTLN("[INIT 5/8] Configuring Power Lock...");
         esp_pm_lock_create(ESP_PM_CPU_FREQ_MAX, 0, "DSP_Max_CPU", &dsp_cpu_lock);
         if(dsp_cpu_lock != NULL) esp_pm_lock_acquire(dsp_cpu_lock);
 
@@ -91,9 +95,9 @@ public:
 
         pinMode(BOOT_SENSE_PIN, INPUT_PULLUP);
         pinMode(BLE_TOGGLE_PIN, INPUT_PULLUP);
-        lastActivityTime = millis();
+        lastActivityTime.store((uint32_t)millis(), std::memory_order_relaxed);
 
-        Serial0.println("[INIT 6/8] Calibrating Expression Pedals...");
+        DBG_PRINTLN("[INIT 6/8] Calibrating Expression Pedals...");
         calibratePBs();
 
         DSPCoreState* activeDSP = dspActiveState.load(std::memory_order_acquire);
@@ -107,7 +111,7 @@ public:
         }
         if (destLut) pitchShiftFactor.store(destLut[8192], std::memory_order_release);
 
-        Serial0.println("[INIT 7/8] Spawning Core 0 (Audio) and Core 1 (LUT) FreeRTOS Tasks...");
+        DBG_PRINTLN("[INIT 7/8] Spawning Core 0 (Audio) and Core 1 (LUT) FreeRTOS Tasks...");
         
         // CRITICAL FIX: Ensure tasks start in a parked state before spawning
         dsp_is_paused.store(true, std::memory_order_release);
@@ -119,7 +123,7 @@ public:
             lutTaskHandle = xTaskCreateStaticPinnedToCore(LUTUpdateTask, "LUT_Task", 3072, NULL, 1, lutTaskStack, lutTaskTCB, 1);
         }
 
-        I2SManager::initChannels(BoardHAL::getI2SConfig(loadedSr), HOP_SIZE);
+        bool i2sOk = I2SManager::initChannels(BoardHAL::getI2SConfig(loadedSr), HOP_SIZE);
         
         // Wait for tasks to spin up and park safely
         while (!dsp_ack_parked.load(std::memory_order_acquire) || !lut_ack_parked.load(std::memory_order_acquire)) {
@@ -130,7 +134,10 @@ public:
         
         // CRITICAL FIX: Enable hardware DMA *before* unparking the task. 
         // This ensures the hardware starts pumping data EXACTLY as the software wakes up to consume it.
-        I2SManager::enableChannels();
+        hardwareSyncMuteFrames.store((loadedSr / HOP_SIZE) * 0.40f, std::memory_order_release);
+        if (i2sOk) {
+            I2SManager::enableChannels();
+        }
 
         // Immediately unpark the tasks to consume the perfectly aligned Phase 0 frame
         dsp_is_paused.store(false, std::memory_order_release);
@@ -141,19 +148,18 @@ public:
             vTaskDelay(pdMS_TO_TICKS(1));
         }
 
-        // Hardware Mute Frames block audio output until the I2S clocks have stabilized
-        hardwareSyncMuteFrames.store((loadedSr / HOP_SIZE) * 0.40f, std::memory_order_release);
+        // Hardware Mute Frames already armed prior to task unpark
 
 #if defined(ESP_IDF_VERSION) && ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(5, 0, 0)
         esp_task_wdt_config_t twdt_config = {
             .timeout_ms = 30000,
             .idle_core_mask = (1 << 0) | (1 << 1),
-            .trigger_panic = false,
+            .trigger_panic = true,
         };
         esp_task_wdt_reconfigure(&twdt_config);
 #else
-        esp_task_wdt_init(30, false);
+        esp_task_wdt_init(30, true);
 #endif
-        Serial0.println("--- SETUP COMPLETE: ENTERING MAIN SYSTEM LOOP ---");
+        DBG_PRINTLN("--- SETUP COMPLETE: ENTERING MAIN SYSTEM LOOP ---");
     }
 };

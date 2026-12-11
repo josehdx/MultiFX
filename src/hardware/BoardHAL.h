@@ -1,5 +1,25 @@
 #pragma once
 
+// =========================================================================
+// HARDWARE MODE TOGGLE
+// 1 = UART Debugging on GPIO 17 & 18 (I2S Disabled on those pins)
+// 0 = Full I2S Audio Mode (GPIO 43=MCLK, 44=BCLK, 18=WS, 17=DIN)
+//     NOTE: Serial0 MUST be detached in Mode 0 to prevent seizing GPIO 43/44!
+// =========================================================================
+#ifndef ENABLE_SERIAL_DEBUG
+#define ENABLE_SERIAL_DEBUG 0
+#endif
+
+#if ENABLE_SERIAL_DEBUG
+    #define DBG_PRINT(x)     Serial0.print(x)
+    #define DBG_PRINTLN(x)   Serial0.println(x)
+    #define DBG_PRINTF(...)  Serial0.printf(__VA_ARGS__)
+#else
+    #define DBG_PRINT(x)     ((void)0)
+    #define DBG_PRINTLN(x)   ((void)0)
+    #define DBG_PRINTF(...)  ((void)0)
+#endif
+
 #include <Arduino.h>
 #include "SystemState.h"
 #include "PowerManager.h"
@@ -14,14 +34,6 @@ extern DisplayManager displayManager;
 extern bool showSavingScreen;
 extern bool showKnobModeScreen;
 extern bool showBleWarning;
-
-// =========================================================================
-// HARDWARE MODE TOGGLE
-// 1 = UART Debugging on GPIO 17 & 18 (I2S Disabled on those pins)
-// 0 = Full I2S Audio Mode (GPIO 43=MCLK, 44=BCLK, 18=WS, 17=DIN)
-//     NOTE: Serial0 MUST be detached in Mode 0 to prevent seizing GPIO 43/44!
-// =========================================================================
-#define ENABLE_SERIAL_DEBUG 0
 
 class BoardHAL {
 public:

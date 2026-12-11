@@ -49,7 +49,7 @@ public:
             case 6: action.event = MidiEvent::VOL_MODE_TOGGLE; break;
             case 11:
                 action.event = MidiEvent::EXPRESSION_UPDATE;
-                action.rawValue = (uint16_t)data2 * 128;
+                action.rawValue = (uint16_t)(data2 & 0x7F) * 128;
                 break;
             case 17: action.event = MidiEvent::STEP_TOE; break;
             case 18: action.event = MidiEvent::STEP_HEEL; break;
@@ -82,26 +82,27 @@ public:
         volatile bool& dspNeedsCommit, 
         std::atomic<int>& feedbackIntervalIdx) 
     {
-        int paramIdx = cc - 24;
+        int paramIdx = (int)cc - 24;
         if (paramIdx < 0 || paramIdx >= 5) return;
         
-        float normalizedVal = (float)val / 127.0f;
+        int safeMode = (currentMode % 10 + 10) % 10;
+        float normalizedVal = (float)(val & 0x7F) / 127.0f;
         
         {
             CriticalSectionGuard lock(paramMux);
             
-            if (currentMode == 0 && paramIdx == 2) {
+            if (safeMode == 0 && paramIdx == 2) {
                 effectMemory[0] = roundf((normalizedVal * 48.0f) - 24.0f);
             } 
-            else if (currentMode == 0 && paramIdx == 3) {
+            else if (safeMode == 0 && paramIdx == 3) {
                 effectMemory[1] = roundf((normalizedVal * 48.0f) - 24.0f);
             } 
             else {
-                fxParams[currentMode][paramIdx] = normalizedVal;
+                fxParams[safeMode][paramIdx] = normalizedVal;
             }
             
-            if (currentMode == 2 && paramIdx == 0) {
-                int fbIdx = (int)(normalizedVal * 4.99f);
+            if (safeMode == 2 && paramIdx == 0) {
+                int fbIdx = constrain((int)(normalizedVal * 4.99f), 0, 4);
                 feedbackIntervalIdx.store(fbIdx, std::memory_order_release);
             }
         }

@@ -34,8 +34,8 @@ private:
             if (dspLifecycleMutex) xSemaphoreTake(dspLifecycleMutex, portMAX_DELAY);
 
             dsp_is_paused.store(true, std::memory_order_release);
-            while(!dsp_ack_parked.load(std::memory_order_acquire) || !lut_ack_parked.load(std::memory_order_acquire)) { 
-                vTaskDelay(pdMS_TO_TICKS(1));  
+            for (int w = 0; w < 500 && (!dsp_ack_parked.load(std::memory_order_acquire) || !lut_ack_parked.load(std::memory_order_acquire)); ++w) {
+                vTaskDelay(pdMS_TO_TICKS(1));
             }
 
             I2SManager::disableAndDestroyChannels();
@@ -144,7 +144,6 @@ private:
                     DBG_PRINTLN("[USB] File copy complete or physically disconnected: Resuming DSP...");
                     
                     uint32_t currentSr = currentSampleRate.load(std::memory_order_acquire);
-                    bool i2sOk = I2SManager::initChannels(BoardHAL::getI2SConfig(currentSr), HOP_SIZE);
                     
                     memset(delayBuffer, 0, MAX_BUFFER_SIZE * sizeof(int16_t));
                     memset(sramPitchLow, 0, SRAM_PITCH_BUF_SIZE * sizeof(int16_t));
@@ -156,8 +155,7 @@ private:
                     hardwareSyncMuteFrames.store((currentSr / HOP_SIZE) * 0.40f, std::memory_order_release);
                     globalAudioResetRequested.store(true, std::memory_order_release);
 
-                    if (i2sOk) {
-                        I2SManager::enableChannels();
+                    if (I2SManager::bringUpWithRetry(BoardHAL::getI2SConfig(currentSr), HOP_SIZE, 3)) {
                         vTaskDelay(pdMS_TO_TICKS(30));
                     }
 
@@ -169,7 +167,7 @@ private:
                     if (audioTaskHandle) xTaskNotifyGive(audioTaskHandle);
                     if (lutTaskHandle) xTaskNotifyGive(lutTaskHandle);
                     
-                    while(dsp_ack_parked.load(std::memory_order_acquire) || lut_ack_parked.load(std::memory_order_acquire)) {
+                    for (int w = 0; w < 500 && (dsp_ack_parked.load(std::memory_order_acquire) || lut_ack_parked.load(std::memory_order_acquire)); ++w) {
                         vTaskDelay(pdMS_TO_TICKS(1));
                     }
                     if (dspLifecycleMutex) xSemaphoreGive(dspLifecycleMutex);

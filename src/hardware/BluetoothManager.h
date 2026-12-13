@@ -41,7 +41,9 @@ public:
 private:
     static inline NimBLEAddress targetAddress;
     static inline std::atomic<bool> hasTarget{false};
+    static inline std::atomic<bool> isConnectingClient{false};
     static inline volatile bool targetIsPedal = false;
+    static inline volatile bool connectingIsPedal = false;
     static inline volatile bool clientIsPedal = false;
     static inline std::atomic<bool> clientDisconnectPending{false};
     static inline SemaphoreHandle_t bleClientCharMutex = nullptr;
@@ -143,8 +145,9 @@ private:
             snprintf(bleScanDebug, sizeof(bleScanDebug), "#%lu %s", (unsigned long)packetCount, addrStr.c_str());
         }
 
-        // Ignore discovery if cooling down from a connection event or already have a target
-        if (hasTarget.load(std::memory_order_acquire) || (pClient && pClient->isConnected()) || millis() - lastConnectionEventTime < 2000) return;
+        // Ignore discovery if cooling down from a connection event, actively connecting, or already have a target
+        if (hasTarget.load(std::memory_order_acquire) || isConnectingClient.load(std::memory_order_acquire) ||
+            (pClient && pClient->isConnected()) || millis() - lastConnectionEventTime < 2000) return;
 
         // Prevent targeting if at connection capacity
         int activeConnections = (pServer ? pServer->getConnectedCount() : 0) + (pClient && pClient->isConnected() ? 1 : 0);
@@ -204,7 +207,7 @@ public:
             std::string addrStr = client->getPeerAddress().toString();
             lastConnectionEventTime = millis();
             
-            if (targetIsPedal || isPedalAddress(addrStr)) {
+            if (connectingIsPedal || isPedalAddress(addrStr)) {
                 clientIsPedal = true;
                 isMvaveConnected = true;
                 strlcpy(blePedalStatusStr, "CONN", sizeof(blePedalStatusStr));
@@ -404,6 +407,8 @@ public:
 
             if (targetReady && !clientConnected && (int32_t)(millis() - clientConnectTimestamp.load(std::memory_order_acquire)) >= 0) {
                 NimBLEAddress localAddr = targetAddress;
+                connectingIsPedal = targetIsPedal;
+                isConnectingClient.store(true, std::memory_order_release);
                 hasTarget.store(false, std::memory_order_release);
 
                 if (NimBLEDevice::getScan()->isScanning()) {
@@ -458,6 +463,7 @@ public:
                     dualLog("[BLE ERROR] Connection failed (rc: 0x%02X - %s).\n", hciCode, getHciReasonString(hciCode));
                     lastConnectionEventTime = millis();
                 }
+                isConnectingClient.store(false, std::memory_order_release);
             }
 
             vTaskDelay(pdMS_TO_TICKS(25));

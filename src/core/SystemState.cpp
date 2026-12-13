@@ -61,7 +61,7 @@ __attribute__((aligned(64))) int16_t sramDryBlock[HOP_SIZE] = {0};
 DSPCoreState dspStates[2];
 std::atomic<DSPCoreState*> dspActiveState{&dspStates[0]};
 int dspWriteIndex = 1;
-volatile bool dspNeedsCommit = false;
+std::atomic<bool> dspNeedsCommit{false};
 std::atomic<bool> dspAckCommit{true};
 
 std::atomic<uint16_t> lastActivePedal{8192};
@@ -124,6 +124,14 @@ std::atomic<uint32_t> dbg_tx_errors{0};
     std::atomic<uint32_t> dsp_stack_watermark{0};
     std::atomic<uint32_t> lut_stack_watermark{0};
 #endif
+
+extern "C" bool IRAM_ATTR i2sOnDmaQueueOverflow(i2s_chan_handle_t handle, i2s_event_data_t* event, void* user_ctx) {
+    (void)handle; (void)event; (void)user_ctx;
+#ifdef ENABLE_ADVANCED_TELEMETRY
+    audio_underflow_count.fetch_add(1, std::memory_order_relaxed);
+#endif
+    return false;
+}
 
 volatile bool isAdcPaused=false;
 adc_continuous_handle_t multifx_adc_handle = NULL;

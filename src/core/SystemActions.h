@@ -97,9 +97,9 @@ inline void executePanicReset() {
 }
 
 inline bool commitDSPState() {
+    CriticalSectionGuard lock(MidiRouter::paramMux);
     if (!dspAckCommit.load(std::memory_order_acquire)) return false;
     
-    CriticalSectionGuard lock(MidiRouter::paramMux);
     DSPCoreState* backBuffer = &dspStates[dspWriteIndex];
     
     for(int i=0; i<10; i++) {
@@ -153,8 +153,8 @@ inline void executeLatencyCycle() {
     snprintf(uiDebugMessage, sizeof(uiDebugMessage), "LATENCY CYCLE");
     if (dspLifecycleMutex) xSemaphoreTake(dspLifecycleMutex, portMAX_DELAY);
     dsp_is_paused.store(true, std::memory_order_release);
-    while(!dsp_ack_parked.load(std::memory_order_acquire) || !lut_ack_parked.load(std::memory_order_acquire)) { 
-        vTaskDelay(pdMS_TO_TICKS(1)); 
+    for (int w = 0; w < 500 && (!dsp_ack_parked.load(std::memory_order_acquire) || !lut_ack_parked.load(std::memory_order_acquire)); ++w) {
+        vTaskDelay(pdMS_TO_TICKS(1));
     }
     
     I2SManager::disableAndDestroyChannels();
@@ -169,10 +169,9 @@ inline void executeLatencyCycle() {
     if (diffuserBuf) memset(diffuserBuf, 0, 1024 * sizeof(float));
     
     uint32_t currentSr = currentSampleRate.load(std::memory_order_acquire);
-    bool i2sOk = I2SManager::initChannels(BoardHAL::getI2SConfig(currentSr), HOP_SIZE);
-    
-    // CRITICAL FIX: Enable hardware DMA *before* unparking the task
-    if (i2sOk) I2SManager::enableChannels();
+    if (!I2SManager::bringUpWithRetry(BoardHAL::getI2SConfig(currentSr), HOP_SIZE, 3)) {
+        snprintf(uiDebugMessage, sizeof(uiDebugMessage), "I2S REINIT ERR");
+    }
 
     globalAudioResetRequested.store(true, std::memory_order_release);
     dspNeedsCommit = true; 
@@ -182,8 +181,8 @@ inline void executeLatencyCycle() {
     if (audioTaskHandle) xTaskNotifyGive(audioTaskHandle);
     if (lutTaskHandle) xTaskNotifyGive(lutTaskHandle);
     
-    while(dsp_ack_parked.load(std::memory_order_acquire) || lut_ack_parked.load(std::memory_order_acquire)) { 
-        vTaskDelay(pdMS_TO_TICKS(1)); 
+    for (int w = 0; w < 500 && (dsp_ack_parked.load(std::memory_order_acquire) || lut_ack_parked.load(std::memory_order_acquire)); ++w) {
+        vTaskDelay(pdMS_TO_TICKS(1));
     }
     if (dspLifecycleMutex) xSemaphoreGive(dspLifecycleMutex);
     
@@ -199,30 +198,21 @@ inline void setSampleRate(uint32_t targetSr) {
 
 // Executed safely outside interrupts
 inline void executeSampleRateCycle() {
-    uint32_t targetSr = (currentSampleRate.load(std::memory_order_acquire) == 96000) ? 48000 : 96000;
+    uint32_t prevSr = currentSampleRate.load(std::memory_order_acquire);
+    uint32_t targetSr = (prevSr == 96000) ? 48000 : 96000;
     snprintf(uiDebugMessage, sizeof(uiDebugMessage), "SR TOGGLE: %lu", targetSr);
     
     if (dspLifecycleMutex) xSemaphoreTake(dspLifecycleMutex, portMAX_DELAY);
     dsp_is_paused.store(true, std::memory_order_release);
-    while(!dsp_ack_parked.load(std::memory_order_acquire) || !lut_ack_parked.load(std::memory_order_acquire)) { 
-        vTaskDelay(pdMS_TO_TICKS(1)); 
+    for (int w = 0; w < 500 && (!dsp_ack_parked.load(std::memory_order_acquire) || !lut_ack_parked.load(std::memory_order_acquire)); ++w) {
+        vTaskDelay(pdMS_TO_TICKS(1));
     }
     
-    currentSampleRate.store(targetSr, std::memory_order_release);
-    settingsNeedSaving = false; 
-    lutNeedsUpdate = true;
-    asyncLutUpdateRequested.store(true, std::memory_order_release);
-    
+    settingsNeedSaving = false;
     DBG_PRINTF("[SYSTEM] Reconfiguring I2S Clock to %lu Hz...\n", targetSr);
-    padVectorFilter.setLPF(1200.0f, (float)targetSr);
     
     I2SManager::disableAndDestroyChannels();
-    
     vTaskDelay(pdMS_TO_TICKS(250));
-    
-    bool i2sOk = I2SManager::initChannels(BoardHAL::getI2SConfig(targetSr), HOP_SIZE);
-    
-    freezeLength = targetSr;
     
     memset(delayBuffer, 0, MAX_BUFFER_SIZE * sizeof(int16_t)); 
     memset(sramPitchLow, 0, SRAM_PITCH_BUF_SIZE * sizeof(int16_t)); 
@@ -230,13 +220,23 @@ inline void executeSampleRateCycle() {
     memset(fbDelayBuffer, 0, FB_BUFFER_SIZE * sizeof(int16_t)); 
     memset(freezeBuffer, 0, FREEZE_BUFFER_SIZE * sizeof(int16_t)); 
     if(diffuserBuf) memset(diffuserBuf, 0, 1024 * sizeof(float));
-    
+
+    bool i2sOk = I2SManager::bringUpWithRetry(BoardHAL::getI2SConfig(targetSr), HOP_SIZE, 3);
+    if (!i2sOk) {
+        targetSr = prevSr;
+        snprintf(uiDebugMessage, sizeof(uiDebugMessage), "SR REVERT: %lu", targetSr);
+        i2sOk = I2SManager::bringUpWithRetry(BoardHAL::getI2SConfig(targetSr), HOP_SIZE, 3);
+    }
+
+    currentSampleRate.store(targetSr, std::memory_order_release);
+    padVectorFilter.setLPF(1200.0f, (float)targetSr);
+    freezeLength = targetSr;
+    lutNeedsUpdate = true;
+    asyncLutUpdateRequested.store(true, std::memory_order_release);
     globalAudioResetRequested.store(true, std::memory_order_release); 
     hardwareSyncMuteFrames.store((targetSr/HOP_SIZE)*0.40f, std::memory_order_release);
 
-    // Enable hardware DMA before PLL wait and unparking so codec clocks lock cleanly
     if (i2sOk) {
-        I2SManager::enableChannels();
         vTaskDelay(pdMS_TO_TICKS(30));
     }
     
@@ -246,8 +246,8 @@ inline void executeSampleRateCycle() {
     if (audioTaskHandle) xTaskNotifyGive(audioTaskHandle);
     if (lutTaskHandle) xTaskNotifyGive(lutTaskHandle);
     
-    while(dsp_ack_parked.load(std::memory_order_acquire) || lut_ack_parked.load(std::memory_order_acquire)) { 
-        vTaskDelay(pdMS_TO_TICKS(1)); 
+    for (int w = 0; w < 500 && (dsp_ack_parked.load(std::memory_order_acquire) || lut_ack_parked.load(std::memory_order_acquire)); ++w) {
+        vTaskDelay(pdMS_TO_TICKS(1));
     }
     if (dspLifecycleMutex) xSemaphoreGive(dspLifecycleMutex);
     
@@ -283,8 +283,8 @@ inline void goToLightSleep() {
     
     if (dspLifecycleMutex) xSemaphoreTake(dspLifecycleMutex, portMAX_DELAY);
     dsp_is_paused.store(true, std::memory_order_release);
-    while(!dsp_ack_parked.load(std::memory_order_acquire) || !lut_ack_parked.load(std::memory_order_acquire)) { 
-        vTaskDelay(pdMS_TO_TICKS(1)); 
+    for (int w = 0; w < 500 && (!dsp_ack_parked.load(std::memory_order_acquire) || !lut_ack_parked.load(std::memory_order_acquire)); ++w) {
+        vTaskDelay(pdMS_TO_TICKS(1));
     }
     
     I2SManager::disableAndDestroyChannels();
@@ -316,14 +316,11 @@ inline void goToLightSleep() {
     if (diffuserBuf) memset(diffuserBuf, 0, 1024 * sizeof(float));
     
     uint32_t wakeSr = currentSampleRate.load(std::memory_order_acquire);
-    bool i2sOk = I2SManager::initChannels(BoardHAL::getI2SConfig(wakeSr), HOP_SIZE);
-    
     hardwareSyncMuteFrames.store((wakeSr / HOP_SIZE) * 0.40f, std::memory_order_release);
     globalAudioResetRequested.store(true, std::memory_order_release);
 
-    // Enable hardware DMA BEFORE stabilization wait so external codec PLLs receive live clocks
-    if (i2sOk) {
-        I2SManager::enableChannels();
+    // Enable hardware DMA with bounded retry BEFORE stabilization wait so external codec PLLs receive live clocks
+    if (I2SManager::bringUpWithRetry(BoardHAL::getI2SConfig(wakeSr), HOP_SIZE, 3)) {
         vTaskDelay(pdMS_TO_TICKS(30));
     }
 
@@ -333,8 +330,8 @@ inline void goToLightSleep() {
     if (audioTaskHandle) xTaskNotifyGive(audioTaskHandle);
     if (lutTaskHandle) xTaskNotifyGive(lutTaskHandle);
     
-    while(dsp_ack_parked.load(std::memory_order_acquire) || lut_ack_parked.load(std::memory_order_acquire)) { 
-        vTaskDelay(pdMS_TO_TICKS(1)); 
+    for (int w = 0; w < 500 && (dsp_ack_parked.load(std::memory_order_acquire) || lut_ack_parked.load(std::memory_order_acquire)); ++w) {
+        vTaskDelay(pdMS_TO_TICKS(1));
     }
     if (dspLifecycleMutex) xSemaphoreGive(dspLifecycleMutex);
     

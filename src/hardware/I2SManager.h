@@ -2,7 +2,12 @@
 #define I2S_MANAGER_H
 
 #include <Arduino.h>
+#include <atomic>
 #include <driver/i2s_std.h>
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+
+extern "C" bool i2sOnDmaQueueOverflow(i2s_chan_handle_t handle, i2s_event_data_t* event, void* user_ctx);
 
 class I2SManager {
 public:
@@ -35,6 +40,14 @@ public:
                 return false;
             }
             
+            i2s_event_callbacks_t rxCbs = {};
+            rxCbs.on_recv_q_ovf = i2sOnDmaQueueOverflow;
+            i2s_channel_register_event_callback(t_rx, &rxCbs, NULL);
+
+            i2s_event_callbacks_t txCbs = {};
+            txCbs.on_send_q_ovf = i2sOnDmaQueueOverflow;
+            i2s_channel_register_event_callback(t_tx, &txCbs, NULL);
+
             tx_chan = t_tx; 
             rx_chan = t_rx;
             return true;
@@ -46,9 +59,26 @@ public:
         }
     }
 
-    static void enableChannels() { 
-        if (tx_chan) i2s_channel_enable(tx_chan); 
-        if (rx_chan) i2s_channel_enable(rx_chan); 
+    static bool enableChannels() { 
+        if (!tx_chan || !rx_chan) return false;
+        esp_err_t errTx = i2s_channel_enable((i2s_chan_handle_t)tx_chan);
+        esp_err_t errRx = i2s_channel_enable((i2s_chan_handle_t)rx_chan);
+        if (errTx != ESP_OK || errRx != ESP_OK) {
+            disableAndDestroyChannels();
+            return false;
+        }
+        return true;
+    }
+
+    static bool bringUpWithRetry(i2s_std_config_t stdConfig, uint32_t hopSize, int maxAttempts = 3) {
+        for (int attempt = 0; attempt < maxAttempts; ++attempt) {
+            if (initChannels(stdConfig, hopSize) && enableChannels()) {
+                return true;
+            }
+            disableAndDestroyChannels();
+            vTaskDelay(pdMS_TO_TICKS(10));
+        }
+        return false;
     }
 
     static void disableChannels() {

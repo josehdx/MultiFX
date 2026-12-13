@@ -79,7 +79,7 @@ public:
         volatile float* effectMemory, 
         float fxParams[10][5], 
         volatile bool& lutNeedsUpdate, 
-        volatile bool& dspNeedsCommit, 
+        std::atomic<bool>& dspNeedsCommit, 
         std::atomic<int>& feedbackIntervalIdx) 
     {
         int paramIdx = (int)cc - 24;
@@ -87,15 +87,18 @@ public:
         
         int safeMode = (currentMode % 10 + 10) % 10;
         float normalizedVal = (float)(val & 0x7F) / 127.0f;
+        bool lutChanged = false;
         
         {
             CriticalSectionGuard lock(paramMux);
             
             if (safeMode == 0 && paramIdx == 2) {
                 effectMemory[0] = roundf((normalizedVal * 48.0f) - 24.0f);
+                lutChanged = true;
             } 
             else if (safeMode == 0 && paramIdx == 3) {
                 effectMemory[1] = roundf((normalizedVal * 48.0f) - 24.0f);
+                lutChanged = true;
             } 
             else {
                 fxParams[safeMode][paramIdx] = normalizedVal;
@@ -104,11 +107,14 @@ public:
             if (safeMode == 2 && paramIdx == 0) {
                 int fbIdx = constrain((int)(normalizedVal * 4.99f), 0, 4);
                 feedbackIntervalIdx.store(fbIdx, std::memory_order_release);
+                lutChanged = true;
             }
         }
         
-        lutNeedsUpdate = true;
-        asyncLutUpdateRequested.store(true, std::memory_order_release);
-        dspNeedsCommit = true;
+        if (lutChanged) {
+            lutNeedsUpdate = true;
+            asyncLutUpdateRequested.store(true, std::memory_order_release);
+        }
+        dspNeedsCommit.store(true, std::memory_order_release);
     }
 };

@@ -62,7 +62,7 @@ public:
 
         for(int j=0; j<10; j++) for(int k=0; k<5; k++) c_fx[j][k] = activeDSP->params[j][k];
 
-        c_lat = activeDSP->latMode; c_act = activeDSP->activeMode; c_w = activeDSP->w; c_fz = activeDSP->fz; c_fb = activeDSP->fb; c_hr = activeDSP->hr; c_cp = activeDSP->cp; c_sy = activeDSP->sy; c_pd = activeDSP->pd; c_ch = activeDSP->ch; c_sw = activeDSP->sw; c_vb = activeDSP->vb; c_vg = activeDSP->vg;
+        c_lat = activeDSP->latMode & 3; c_act = activeDSP->activeMode; c_w = activeDSP->w; c_fz = activeDSP->fz; c_fb = activeDSP->fb; c_hr = activeDSP->hr; c_cp = activeDSP->cp; c_sy = activeDSP->sy; c_pd = activeDSP->pd; c_ch = activeDSP->ch; c_sw = activeDSP->sw; c_vb = activeDSP->vb; c_vg = activeDSP->vg;
 
         float c_pt = pitchShiftFactor.load(std::memory_order_acquire);
         if (__builtin_expect(DSPEngine::isNonFinite(c_pt) || c_pt <= 0.01f, 0)) c_pt = 1.0f;
@@ -105,11 +105,12 @@ public:
         
         bool frzActive = c_fz;
         
-        if(__builtin_expect(frzActive && !wasFrozen, 0)) { freezePlayCounterVar=0; int bestStart=freezeWriteIdxVar, tempIdx=freezeWriteIdxVar; for(int s=0; s<4000; s++) { int prev=tempIdx-1; if(prev<0) prev+=freezeLength; if(freezeBuffer[tempIdx]>=0 && freezeBuffer[prev]<0) { bestStart=tempIdx; break; } tempIdx=prev; } freezeStartIdxVar=bestStart; activeFreezeLength=freezeLength; int searchEnd=bestStart-1; if(searchEnd<0) searchEnd+=freezeLength; tempIdx=searchEnd; for(int s=0; s<4000; s++) { int prev=tempIdx-1; if(prev<0) prev+=freezeLength; if(freezeBuffer[tempIdx]>=0 && freezeBuffer[prev]<0) { activeFreezeLength=s; break; } tempIdx=prev; } if(activeFreezeLength<64) activeFreezeLength=freezeLength; }
+        int boundedFreezeLen = (freezeLength >= 64 && freezeLength <= FREEZE_BUFFER_SIZE) ? freezeLength : 96000;
+        if(__builtin_expect(frzActive && !wasFrozen, 0)) { freezePlayCounterVar=0; int startSeed = (freezeWriteIdxVar >= 0 && freezeWriteIdxVar < boundedFreezeLen) ? freezeWriteIdxVar : 0; int bestStart=startSeed, tempIdx=startSeed; for(int s=0; s<4000; s++) { int prev=tempIdx-1; if(prev<0) prev+=boundedFreezeLen; if(freezeBuffer[tempIdx]>=0 && freezeBuffer[prev]<0) { bestStart=tempIdx; break; } tempIdx=prev; } freezeStartIdxVar=bestStart; activeFreezeLength=boundedFreezeLen; int searchEnd=bestStart-1; if(searchEnd<0) searchEnd+=boundedFreezeLen; tempIdx=searchEnd; for(int s=0; s<4000; s++) { int prev=tempIdx-1; if(prev<0) prev+=boundedFreezeLen; if(freezeBuffer[tempIdx]>=0 && freezeBuffer[prev]<0) { activeFreezeLength=s; break; } tempIdx=prev; } if(activeFreezeLength<64 || activeFreezeLength>boundedFreezeLen) activeFreezeLength=boundedFreezeLen; }
         if(__builtin_expect(!frzActive && wasFrozen, 0)) apfNeedsClear=true; 
         wasFrozen=frzActive; 
         
-        uint32_t safeFreezeLen = (activeFreezeLength >= 64) ? activeFreezeLength : (sr > 0 ? (uint32_t)sr : 96000);
+        uint32_t safeFreezeLen = (activeFreezeLength >= 64 && activeFreezeLength <= FREEZE_BUFFER_SIZE) ? (uint32_t)activeFreezeLength : (uint32_t)boundedFreezeLen;
         float activeInvFreqLength = 1.0f / (float)safeFreezeLen;
         
         bool synthActive = c_sy;

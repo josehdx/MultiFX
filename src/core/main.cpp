@@ -55,8 +55,19 @@ void setup() {
     FirmwareManager::checkAndApplyUpdate();
     
     pinMode(BOOT_SENSE_PIN, INPUT_PULLUP);
-    if (digitalRead(BOOT_SENSE_PIN) == LOW) {
-        USBMscManager::init();
+    pinMode(BLE_TOGGLE_PIN, INPUT_PULLUP);
+    if (digitalRead(BOOT_SENSE_PIN) == LOW && digitalRead(BLE_TOGGLE_PIN) == LOW) {
+        bool mscHoldConfirmed = true;
+        for (int i = 0; i < 30; ++i) {
+            delay(10);
+            if (digitalRead(BOOT_SENSE_PIN) != LOW || digitalRead(BLE_TOGGLE_PIN) != LOW) {
+                mscHoldConfirmed = false;
+                break;
+            }
+        }
+        if (mscHoldConfirmed) {
+            USBMscManager::init();
+        }
     }
     
     SystemBootloader::run();
@@ -87,9 +98,9 @@ void loop() {
     InputManager::processInputs(btConnected);
     InputManager::processPedals();
 
-    if (dspNeedsCommit) {
-        if (commitDSPState()) {
-            dspNeedsCommit = false;
+    if (dspNeedsCommit.exchange(false, std::memory_order_acq_rel)) {
+        if (!commitDSPState()) {
+            dspNeedsCommit.store(true, std::memory_order_release);
         }
     }
 
@@ -156,7 +167,7 @@ void loop() {
 #endif
         if (dspLifecycleMutex) xSemaphoreTake(dspLifecycleMutex, portMAX_DELAY);
         dsp_is_paused.store(true, std::memory_order_release);
-        while(!dsp_ack_parked.load(std::memory_order_acquire) || !lut_ack_parked.load(std::memory_order_acquire)) {
+        for (int w = 0; w < 500 && (!dsp_ack_parked.load(std::memory_order_acquire) || !lut_ack_parked.load(std::memory_order_acquire)); ++w) {
               vTaskDelay(pdMS_TO_TICKS(1));
         }
         
@@ -187,7 +198,6 @@ void loop() {
                            
         settingsNeedSaving = false;
         
-        bool i2sOk = I2SManager::initChannels(BoardHAL::getI2SConfig(currentSampleRate.load(std::memory_order_acquire)), HOP_SIZE);
         memset(delayBuffer, 0, MAX_BUFFER_SIZE * sizeof(int16_t));
         memset(sramPitchLow, 0, SRAM_PITCH_BUF_SIZE * sizeof(int16_t));
         memset(sramPitchHigh, 0, SRAM_PITCH_BUF_SIZE * sizeof(int16_t));
@@ -195,10 +205,9 @@ void loop() {
         memset(freezeBuffer, 0, FREEZE_BUFFER_SIZE * sizeof(int16_t));
         if (diffuserBuf) memset(diffuserBuf, 0, 1024 * sizeof(float));
         
-        vTaskDelay(pdMS_TO_TICKS(30)); 
-        
-        // CRITICAL FIX: Enable hardware DMA *before* unparking the task
-        if (i2sOk) I2SManager::enableChannels();
+        if (I2SManager::bringUpWithRetry(BoardHAL::getI2SConfig(currentSampleRate.load(std::memory_order_acquire)), HOP_SIZE, 3)) {
+            vTaskDelay(pdMS_TO_TICKS(30));
+        }
         
         hardwareSyncMuteFrames.store((currentSampleRate.load(std::memory_order_acquire) / HOP_SIZE) * 0.40f, std::memory_order_release);
         
@@ -211,7 +220,7 @@ void loop() {
         if (audioTaskHandle) xTaskNotifyGive(audioTaskHandle);
         if (lutTaskHandle) xTaskNotifyGive(lutTaskHandle);
         
-        while(dsp_ack_parked.load(std::memory_order_acquire) || lut_ack_parked.load(std::memory_order_acquire)) {
+        for (int w = 0; w < 500 && (dsp_ack_parked.load(std::memory_order_acquire) || lut_ack_parked.load(std::memory_order_acquire)); ++w) {
               vTaskDelay(pdMS_TO_TICKS(1));
         }
         if (dspLifecycleMutex) xSemaphoreGive(dspLifecycleMutex);

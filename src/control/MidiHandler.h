@@ -35,7 +35,10 @@ inline bool channelMessageCallback(ChannelMessage cm) {
                 
                 if (localIsVolMode) {
                     volumePedalGain = (float)safeRawVal / 16383.0f;
-                    dspNeedsCommit = true;
+                    dspNeedsCommit.store(true, std::memory_order_release);
+                } else {
+                    float* currentLUT = activePitchLUT.load(std::memory_order_acquire);
+                    if (currentLUT) pitchShiftFactor.store(currentLUT[safeRawVal], std::memory_order_release);
                 }
             }
             
@@ -45,9 +48,6 @@ inline bool channelMessageCallback(ChannelMessage cm) {
                 Control_Surface.sendControlChange({19, Channel_1}, original7Bit);
                 BluetoothManager::sendMidiToHost(0xB0, 19, original7Bit);
             } else {
-                float* currentLUT = activePitchLUT.load(std::memory_order_acquire);
-                if (currentLUT) pitchShiftFactor.store(currentLUT[safeRawVal], std::memory_order_release);
-                
                 // Transmit Pitch Bend on Channel 4 (14-bit interpolated)
                 Control_Surface.sendPitchBend(Channel_4, safeRawVal);
                 BluetoothManager::sendMidiToHost(0xE3, safeRawVal & 0x7F, (safeRawVal >> 7) & 0x7F);
@@ -95,7 +95,7 @@ inline bool channelMessageCallback(ChannelMessage cm) {
         }
         case MidiEvent::SR_TOGGLE: {
             static unsigned long lastSrToggle = 0;
-            if (millis() - lastSrToggle > 500) {
+            if (action.val > 0 && millis() - lastSrToggle > 500) {
                 lastSrToggle = millis();
                 
                 uint32_t currentSr = currentSampleRate.load(std::memory_order_acquire);
@@ -141,7 +141,10 @@ inline bool channelMessageCallback(ChannelMessage cm) {
                         volumePedalGain = (float)currentPB3 / 16383.0f;
                     }
                     
-                    dspNeedsCommit = true; 
+                    float* currentLUT = activePitchLUT.load(std::memory_order_acquire);
+                    if (currentLUT) pitchShiftFactor.store(currentLUT[8192], std::memory_order_release);
+
+                    dspNeedsCommit.store(true, std::memory_order_release);
                     settingsNeedSaving = true; 
                     lastParameterChangeTime = millis();
                 }
@@ -150,9 +153,6 @@ inline bool channelMessageCallback(ChannelMessage cm) {
                 if (!localIsVolMode) {
                     Control_Surface.sendPitchBend(Channel_3, 8192);
                 }
-                
-                float* currentLUT = activePitchLUT.load(std::memory_order_acquire);
-                if (currentLUT) pitchShiftFactor.store(currentLUT[8192], std::memory_order_release);
             }
             break;
         }

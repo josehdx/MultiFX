@@ -58,7 +58,8 @@ public:
         AudioBufferManager::allocate();
         monoPolyEngine.allocateBuffers();
 
-        uint32_t loadedSr = preferences.getUInt("sampleRate", 96000);
+        uint32_t rawSr = preferences.getUInt("sampleRate", 96000);
+        uint32_t loadedSr = (rawSr == 48000 || rawSr == 96000) ? rawSr : 96000;
         currentSampleRate.store(loadedSr, std::memory_order_release);
         
         padVectorFilter.setLPF(1200.0f, (float)loadedSr);
@@ -111,9 +112,21 @@ public:
         }
         if (destLut) pitchShiftFactor.store(destLut[8192], std::memory_order_release);
 
-        DBG_PRINTLN("[INIT 7/8] Spawning Core 0 (Audio) and Core 1 (LUT) FreeRTOS Tasks...");
+        DBG_PRINTLN("[INIT 7/8] Configuring Watchdog & Spawning Core 0 (Audio) / Core 1 (LUT) Tasks...");
+
+#if defined(ESP_IDF_VERSION) && ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(5, 0, 0)
+        esp_task_wdt_config_t twdt_config = {
+            .timeout_ms = 5000,
+            .idle_core_mask = (1 << 0) | (1 << 1),
+            .trigger_panic = true,
+        };
+        esp_task_wdt_reconfigure(&twdt_config);
+#else
+        esp_task_wdt_init(5, true);
+#endif
         
         // CRITICAL FIX: Ensure tasks start in a parked state before spawning
+        if (dspLifecycleMutex) xSemaphoreTake(dspLifecycleMutex, portMAX_DELAY);
         dsp_is_paused.store(true, std::memory_order_release);
 
         if (dspTaskStack != nullptr && dspTaskTCB != nullptr) {
@@ -123,20 +136,16 @@ public:
             lutTaskHandle = xTaskCreateStaticPinnedToCore(LUTUpdateTask, "LUT_Task", 3072, NULL, 1, lutTaskStack, lutTaskTCB, 1);
         }
 
-        bool i2sOk = I2SManager::initChannels(BoardHAL::getI2SConfig(loadedSr), HOP_SIZE);
-        
-        // Wait for tasks to spin up and park safely
-        while (!dsp_ack_parked.load(std::memory_order_acquire) || !lut_ack_parked.load(std::memory_order_acquire)) {
+        // Wait for tasks to spin up and park safely (bounded)
+        for (int w = 0; w < 500 && (!dsp_ack_parked.load(std::memory_order_acquire) || !lut_ack_parked.load(std::memory_order_acquire)); ++w) {
             vTaskDelay(pdMS_TO_TICKS(1));
         }
-
-        vTaskDelay(pdMS_TO_TICKS(30)); // Allow external DAC/ADC PLLs to lock
         
         // CRITICAL FIX: Enable hardware DMA *before* unparking the task. 
         // This ensures the hardware starts pumping data EXACTLY as the software wakes up to consume it.
         hardwareSyncMuteFrames.store((loadedSr / HOP_SIZE) * 0.40f, std::memory_order_release);
-        if (i2sOk) {
-            I2SManager::enableChannels();
+        if (I2SManager::bringUpWithRetry(BoardHAL::getI2SConfig(loadedSr), HOP_SIZE, 3)) {
+            vTaskDelay(pdMS_TO_TICKS(30)); // Allow external DAC/ADC PLLs to lock with live MCLK/BCLK
         }
 
         // Immediately unpark the tasks to consume the perfectly aligned Phase 0 frame
@@ -144,22 +153,12 @@ public:
         if (audioTaskHandle) xTaskNotifyGive(audioTaskHandle);
         if (lutTaskHandle) xTaskNotifyGive(lutTaskHandle);
         
-        while (dsp_ack_parked.load(std::memory_order_acquire) || lut_ack_parked.load(std::memory_order_acquire)) {
+        for (int w = 0; w < 500 && (dsp_ack_parked.load(std::memory_order_acquire) || lut_ack_parked.load(std::memory_order_acquire)); ++w) {
             vTaskDelay(pdMS_TO_TICKS(1));
         }
+        if (dspLifecycleMutex) xSemaphoreGive(dspLifecycleMutex);
 
         // Hardware Mute Frames already armed prior to task unpark
-
-#if defined(ESP_IDF_VERSION) && ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(5, 0, 0)
-        esp_task_wdt_config_t twdt_config = {
-            .timeout_ms = 30000,
-            .idle_core_mask = (1 << 0) | (1 << 1),
-            .trigger_panic = true,
-        };
-        esp_task_wdt_reconfigure(&twdt_config);
-#else
-        esp_task_wdt_init(30, true);
-#endif
         DBG_PRINTLN("--- SETUP COMPLETE: ENTERING MAIN SYSTEM LOOP ---");
     }
 };

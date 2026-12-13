@@ -46,6 +46,7 @@ static void IRAM_ATTR LUTUpdateTask(void * pvParameters) {
             
             std::atomic_thread_fence(std::memory_order_release);
             if (targetLUT) {
+                CriticalSectionGuard lock(MidiRouter::paramMux);
                 activePitchLUT.store(targetLUT, std::memory_order_release);
                 uint16_t ped = lastActivePedal.load(std::memory_order_acquire);
                 pitchShiftFactor.store(targetLUT[(ped < 16384) ? ped : 16383], std::memory_order_release);

@@ -112,6 +112,7 @@ public:
         // than real-time drains the DMA buffer over a few seconds, completely muting the audio.
         // Scaling the sweep to 512 at 96kHz ensures processing remains under 50% CPU.
         uint32_t currentSr = currentSampleRate.load(std::memory_order_relaxed);
+        if (currentSr > 48000 && algo > 3) algo = 3;
         if (algo <= 2) {
             if (++sweepCounter >= HOP_SIZE) {
                 sweepCounter = 0;
@@ -426,8 +427,13 @@ private:
                     pvMagWorkspace[newBin] += mag * blur; 
 
                     float synthPhase = pvSumPhase[k] + trueFreq * (float)hopSize * currentShift;
-                    pvPhaseWorkspace[newBin] = __builtin_fmaf(phase - synthPhase, p_phs, synthPhase);
-                    pvSumPhase[newBin] = pvPhaseWorkspace[newBin];
+                    synthPhase -= 6.2831853f * roundf(synthPhase * 0.1591549f);
+                    float phaseDiff = phase - synthPhase;
+                    phaseDiff -= 6.2831853f * roundf(phaseDiff * 0.1591549f);
+                    float wrappedPhase = __builtin_fmaf(phaseDiff, p_phs, synthPhase);
+                    wrappedPhase -= 6.2831853f * roundf(wrappedPhase * 0.1591549f);
+                    pvPhaseWorkspace[newBin] = wrappedPhase;
+                    pvSumPhase[newBin] = wrappedPhase;
                 }
             }
 

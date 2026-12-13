@@ -1,16 +1,19 @@
 #pragma once
+#include "esp_task_wdt.h"
 #include "SystemState.h"
 #include "LUTManager.h"
 #include "AudioPipeline.h"
 
 static void IRAM_ATTR __attribute__((optimize("Ofast"))) AudioDSPTask(void * pvParameters) {
     DSPCoreState* lastAckedDSP = nullptr;
+    uint32_t wdtFeedDiv = 0;
 
     while (LUTManager::hannLUT == nullptr || LUTManager::lfoLUT == nullptr || LUTManager::synthLUT == nullptr || LUTManager::apf1Buffer == nullptr || LUTManager::apf2Buffer == nullptr || LUTManager::pitchSincLUT == nullptr) {
           vTaskDelay(pdMS_TO_TICKS(10));
       }
 
     dsp_ready_for_i2s.store(true, std::memory_order_release);
+    const bool wdtSubscribed = (esp_task_wdt_add(NULL) == ESP_OK);
 
     for(;;) {
 #ifdef ENABLE_ADVANCED_TELEMETRY
@@ -19,9 +22,11 @@ static void IRAM_ATTR __attribute__((optimize("Ofast"))) AudioDSPTask(void * pvP
 
         if(__builtin_expect(dsp_is_paused.load(std::memory_order_acquire), 0)) {
             while (dsp_is_paused.load(std::memory_order_acquire)) {
+                if (wdtSubscribed) esp_task_wdt_reset();
                 dsp_ack_parked.store(true, std::memory_order_release);
                 ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(10));
             }
+            if (wdtSubscribed) esp_task_wdt_reset();
             dsp_ack_parked.store(false, std::memory_order_release);
             
             memset(i2s_in_block, 0, HOP_SIZE * 2 * sizeof(int32_t));
@@ -100,6 +105,9 @@ static void IRAM_ATTR __attribute__((optimize("Ofast"))) AudioDSPTask(void * pvP
                 if (__builtin_expect(activeDSP != lastAckedDSP, 0)) {
                     lastAckedDSP = activeDSP;
                     dspAckCommit.store(true, std::memory_order_release);
+                }
+                if (__builtin_expect(((++wdtFeedDiv) & 63u) == 0u, 0)) {
+                    if (wdtSubscribed) esp_task_wdt_reset();
                 }
             } else {
 #ifdef ENABLE_ADVANCED_TELEMETRY

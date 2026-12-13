@@ -101,7 +101,7 @@ extern int16_t sramDryBlock[HOP_SIZE];
 extern DSPCoreState dspStates[2];
 extern std::atomic<DSPCoreState*> dspActiveState;
 extern int dspWriteIndex;
-extern volatile bool dspNeedsCommit;
+extern std::atomic<bool> dspNeedsCommit;
 extern std::atomic<bool> dspAckCommit;
 
 extern std::atomic<uint16_t> lastActivePedal;

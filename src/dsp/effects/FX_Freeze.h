@@ -6,7 +6,8 @@
 class FX_Freeze {
 public:
     static inline void process(bool active, float inSample, float att, float rel, float srScale, float apfParam, float invFreqLen, int activeLen, int freezeLen, const float* hannLUT, int16_t* freezeBuffer, float* apf1Buffer, float* apf2Buffer, int& writeIdx, int& playCounter, int startIdx, volatile float& frzRamp, float& fzOutNode, int& apf1Idx, int& apf2Idx) __attribute__((always_inline)) {
-        int safeFreezeLen = (freezeLen > 0) ? freezeLen : 96000;
+        int safeFreezeLen = (freezeLen >= 64 && freezeLen <= 131072) ? freezeLen : 96000;
+        if (__builtin_expect(writeIdx < 0 || writeIdx >= safeFreezeLen, 0)) writeIdx = 0;
         
         if(!active) {
             freezeBuffer[writeIdx] = (int16_t)(__builtin_fmaxf(-1.0f, __builtin_fminf(inSample, 1.0f)) * 32767.0f);

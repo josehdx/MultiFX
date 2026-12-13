@@ -16,7 +16,9 @@ class FirmwareManager {
 private:
     static void logOutput(const char* msg, uint16_t color = 0x07E0) {
         Serial.println(msg);
+#if defined(ENABLE_SERIAL_DEBUG) && ENABLE_SERIAL_DEBUG
         Serial0.println(msg);
+#endif
 #if defined(TARGET_LILYGO)
         displayManager.drawBootLogLine(msg, color);
 #endif
@@ -116,21 +118,31 @@ private:
         snprintf(infoBuf, sizeof(infoBuf), "[OTA] Flashing %s (%s)...", new_app.project_name, new_app.version);
         logOutput(infoBuf, 0x07FF);
 
-        // Estimate size from binary header
-        uint32_t binSize = *(uint32_t*)&sec[foundOffset + 12];
-        if (binSize < 65536 || binSize > 3 * 1024 * 1024) binSize = 1800000;
+        if (foundOffset >= part->size || (part->size - foundOffset) < 65536) {
+            logOutput("[OTA] ERROR: Invalid image bounds! Purging...", 0xF800);
+            if (foundOffset + 4096 <= part->size) {
+                esp_partition_erase_range(part, foundOffset, 4096);
+            }
+            deleteFirmwareFileRaw();
+            return false;
+        }
+
+        uint32_t binSize = min((uint32_t)(part->size - foundOffset), (uint32_t)1800000);
 
         if (!Update.begin(binSize, U_FLASH)) {
-            logOutput("[OTA] ERROR: Update.begin failed!", 0xF800);
+            logOutput("[OTA] ERROR: Update.begin failed! Purging...", 0xF800);
+            esp_partition_erase_range(part, foundOffset, 4096);
+            deleteFirmwareFileRaw();
             return false;
         }
 
         size_t written = 0;
         int lastPct = -1;
         for (uint32_t off = foundOffset; off < foundOffset + binSize; off += 4096) {
-            esp_partition_read(part, off, sec, 4096);
-            Update.write(sec, 4096);
-            written += 4096;
+            uint32_t chunk = min((uint32_t)4096, (foundOffset + binSize) - off);
+            if (esp_partition_read(part, off, sec, chunk) != ESP_OK) break;
+            Update.write(sec, chunk);
+            written += chunk;
 
             int pct = (int)((written * 100) / binSize);
             if (pct != lastPct && pct % 10 == 0) {
@@ -141,7 +153,7 @@ private:
             }
         }
 
-        if (Update.end(true)) {
+        if (written == binSize && Update.end(true)) {
             logOutput("[OTA] Update complete! Rebooting...", 0x07E0);
             // Erase the first sector of the found firmware payload to destroy the 0xE9 magic byte
             esp_partition_erase_range(part, foundOffset, 4096);
@@ -150,6 +162,11 @@ private:
             ESP.restart();
             return true;
         }
+
+        if (written != binSize) Update.end(false);
+        logOutput("[OTA] ERROR: Raw flash verify failed! Purging...", 0xF800);
+        esp_partition_erase_range(part, foundOffset, 4096);
+        deleteFirmwareFileRaw();
         return false;
     }
 
@@ -268,6 +285,13 @@ public:
                         deleteFirmwareFileRaw();
                         delay(1200);
                         ESP.restart();
+                    } else {
+                        if (written != fileSize) Update.end(false);
+                        logOutput("[OTA] ERROR: Verify failed! Purging image...", 0xF800);
+                        fclose(updateFile);
+                        esp_vfs_fat_spiflash_unmount_ro("/ffat", "ffat");
+                        deleteFirmwareFileRaw();
+                        return;
                     }
                 }
             }

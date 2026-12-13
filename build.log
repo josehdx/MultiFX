@@ -1,0 +1,40 @@
+Processing lilygo-t-display-s3 (platform: https://github.com/pioarduino/platform-espressif32/releases/download/61.04.00/platform-espressif32.zip; board: lilygo-t-display-s3; framework: arduino)
+--------------------------------------------------------------------------------
+Verbose mode can be enabled via `-v, --verbose` option
+[MultiFX] Building firmware version: v1.0.1
+CONFIGURATION: https://docs.platformio.org/page/boards/espressif32/lilygo-t-display-s3.html
+PLATFORM: Espressif 32 (61.4.0) > LilyGo T-Display-S3
+HARDWARE: ESP32S3 240MHz, 320KB RAM, 16MB Flash
+DEBUG: Current (cmsis-dap) External (cmsis-dap, esp-bridge, esp-builtin, esp-prog, esp-prog-2, iot-bus-jtag, jlink, minimodule, olimex-arm-usb-ocd, olimex-arm-usb-ocd-h, olimex-arm-usb-tiny-h, olimex-jtag-tiny, tumpa)
+PACKAGES: 
+ - contrib-piohome @ 3.4.4 
+ - framework-arduinoespressif32 @ 4.0.0 
+ - framework-arduinoespressif32-libs @ 6.1.1+sha.051e4c4eb20 
+ - tool-esptoolpy @ 5.6.0 
+ - tool-xtensa-esp-elf-gdb @ 17.1.0+20260402 
+ - toolchain-xtensa-esp-elf @ 15.2.0+20251204
+LDF: Library Dependency Finder -> https://bit.ly/configure-pio-ldf
+LDF Modes: Finder ~ deep+, Compatibility ~ soft
+Found 49 compatible libraries
+Scanning dependencies...
+Dependency Graph
+|-- FS @ 4.0.0
+|-- Control Surface @ 2.1.2+sha.73449d9
+|-- TFT_eSPI @ 2.5.43
+|-- NimBLE-Arduino @ 2.6.0
+|-- USB @ 4.0.0
+|-- SPI @ 4.0.0
+|-- Preferences @ 4.0.0
+|-- Update @ 4.0.0
+Building in release mode
+Retrieving maximum program size .pio/build/lilygo-t-display-s3/firmware.elf
+Checking size .pio/build/lilygo-t-display-s3/firmware.elf
+Advanced Memory Usage is available via "PlatformIO Home > Project Inspect"
+RAM:   [====      ]  36.4% (used 119136 bytes from 327680 bytes)
+Flash: [==        ]  21.4% (used 896420 bytes from 4194304 bytes)
+========================= [SUCCESS] Took 11.81 seconds =========================
+
+Environment          Status    Duration
+-------------------  --------  ------------
+lilygo-t-display-s3  SUCCESS   00:00:11.808
+========================= 1 succeeded in 00:00:11.808 =========================

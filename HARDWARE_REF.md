@@ -43,7 +43,7 @@ Use this file alongside `AUDIT_RULES.md` to catch real hardware, power-rail, pin
 | **10** | `GPIO10` (`ADC1_CH9`) | `P2-8` | `pb3` (`analogRead(10)` / `ADC_CHANNEL_9`) | Safe ADC1 input. |
 | **11–13** | `GPIO11`, `GPIO12`, `GPIO13` (`ADC2_CH0..2`) | `P2-7..5` | Unused in `TARGET_LILYGO` (`PK2..PK4` pots on `audiofx` PCB) | **`ADC2` pins** (cannot be added to `ADC1`-only `adc_continuous` DMA; inactive while Wi-Fi/BT active). |
 | **14** | `KEY`, `S3` user button + `R3 100K` pull-up + `C14 100nF` | On-board | `BLE_TOGGLE_PIN` (`INPUT_PULLUP`) | Active-LOW hardware-debounced button. |
-| **15** | `PWR_EN` (`XTAL_32K_P`) -> `D2` -> `Q1` -> `Q2`/`Q3` | On-board | `pinMode(15, OUTPUT)` (`main.cpp`, `SystemActions.h`) | Must be `HIGH` on battery; does NOT turn off backlight on USB. |
+| **15** | `PWR_EN` (`XTAL_32K_P`) -> `D2` -> `Q1` -> `Q2`/`Q3` | On-board | `pinMode(15, OUTPUT)` / `HIGH` (`main.cpp`, `DisplayManager.h`) | Held `HIGH` so `V3V` and `BAT_ADC` stay powered; `SystemActions.h` toggles only `GPIO 38` (`TFT_BL`). |
 | **16** | `ESP_TP_INT` + **`RINT 100K` pull-up** to `VDD3V3` | `P1-5`, `CN1-29` | Unused in `TARGET_LILYGO` (`PK5` pot on `audiofx` PCB) | **`ADC2_CH5`** + on-board `100 kOhm` `RINT` pull-up & optional touch INT. |
 | **17** | `II2C_SCL` + **`RIIC 10K` pull-up** to `VDD3V3` | `P1-7`, `CN1-27` | **I2S `DIN`** (external ADC -> ESP32) | 10 kOhm on-board pull-up present; **collides if Touch LCD variant is fitted**. |
 | **18** | `II2C_SDA` + **`RIID 10K` pull-up** to `VDD3V3` | `P1-8`, `CN1-28` | **I2S `WS`** (ESP32 -> ADC/DAC) | 10 kOhm on-board pull-up present; **collides if Touch LCD variant is fitted**. |
@@ -52,8 +52,8 @@ Use this file alongside `AUDIT_RULES.md` to catch real hardware, power-rail, pin
 | **26–37** | Internal QIO Flash (`U3`) & Octal PSRAM | Internal | Unused | **Reserved — never touch.** |
 | **38** | `ESP_LCD_BLK` -> `U4` (`AW9364DNR`) `EN` pin 2 | On-board | `TFT_BL` (`DisplayManager.h:190-197`) | True backlight enable on both USB and battery. |
 | **39–42, 45–48** | `ESP_LCD_D0..D3` (39–42), `D4..D7` (45–48) | `CN1` 11–18 | `TFT_eSPI` 8-bit parallel bus (`tft_setup.h`) | Matches schematic 100%. |
-| **43** | `U0TXD` | `P1-10`, `CNC-3` | **I2S `MCLK`** (`BoardHAL.h:48`, `PowerManager.h:16`) | `BoardHAL::init()` calls `Serial0.end()`; any `Serial0` init/write conflicts with `MCLK` (keep `CNC` JST unplugged). |
-| **44** | `U0RXD` | `P1-9`, `CNC-4` | **I2S `BCLK`** (`BoardHAL.h:49`, `PowerManager.h:17`) | Same UART0/`CNC` sharing as GPIO 43. |
+| **43** | `U0TXD` | `P1-10`, `CNC-3` | **I2S `MCLK`** (`BoardHAL.h` `init()`/`getI2SConfig()`, `PowerManager.h` `getI2SConfig()`) | `BoardHAL::init()` calls `Serial0.end()`; any `Serial0` init/write conflicts with `MCLK` (keep `CNC` JST unplugged). |
+| **44** | `U0RXD` | `P1-9`, `CNC-4` | **I2S `BCLK`** (`BoardHAL.h` `init()`/`getI2SConfig()`, `PowerManager.h` `getI2SConfig()`) | Same UART0/`CNC` sharing as GPIO 43. |
 
 ---
 
@@ -63,8 +63,8 @@ Use this file alongside `AUDIT_RULES.md` to catch real hardware, power-rail, pin
   - **Input & ADC (`Input`):** `J12` TRS Tip -> `R8` (`10 kOhm`) -> `R9` (`100 kOhm`) + `C20` (`1 nF`) -> `C1` (`47 nF`) -> self-biased `Q1` (`J201`, `R2 1 MOhm` to `GND`, `R1 10 kOhm` source load) -> `C2` (`100 nF`) -> `M1` (`PCM1808` `LIN`, 24-bit I2S slave; `DIN` on `GPIO 17`, `MCLK` 384x via `33 Ohm` `R12` on `GPIO 43`, `BCLK` via `33 Ohm` `R10` on `GPIO 44`, `WS` on `GPIO 18`).
   - **DAC & Output (`Output`):** `GY-PCM5102` (`J1`, `XSMT` tied to `3V3`, `DOUT` on `GPIO 21`, `BCLK` via `33 Ohm` `R11` on `GPIO 44`, `WS` on `GPIO 18`) -> `J5` post-filter (`470 Ohm + 2.2 nF` on module) -> `SW1` (`SP3T`) -> `J11` TRS jack.
 - **Pinned Platform & Libraries (`platformio.ini` `[env:lilygo-t-display-s3]`):**
-  - `pioarduino/platform-espressif32` **`61.04.00`** (Arduino-ESP32 v4.0.0 / **ESP-IDF v6.1.1**): uses `driver/i2s_std.h` (`i2s_new_channel`, `i2s_channel_init_std_mode`, `i2s_channel_enable`/`disable`/`del`), `esp_adc/adc_continuous.h`, and `esp_task_wdt_reconfigure` with `idle_core_mask = (1<<0)|(1<<1)`.
-  - `Control-Surface` **`#2.1.2`** (`-D CS_USE_FREERTOS_THREAD=1`), `bodmer/TFT_eSPI` **`^2.5.43`** (8-bit parallel ST7789), `h2zero/NimBLE-Arduino` (pinned to Core 1, stack 5120 B, max 3 connections), and vendored `lib/esp-dsp` (ESP32-S3 `aes3` SIMD requires **16-byte buffer alignment**).
+  - `pioarduino/platform-espressif32` **`61.04.00`** (Arduino-ESP32 v4.0.0 / **ESP-IDF v6.1.1**): uses `driver/i2s_std.h` (`i2s_new_channel`, `i2s_channel_init_std_mode`, `i2s_channel_register_event_callback`, `i2s_channel_enable`/`disable`/`del`), `esp_adc/adc_continuous.h`, and `esp_task_wdt_reconfigure` (`5000 ms`, `idle_core_mask = (1<<0)|(1<<1)`).
+  - `Control-Surface` **`#2.1.2`** (`-D CS_USE_FREERTOS_THREAD=1`), `bodmer/TFT_eSPI` **`^2.5.43`** (8-bit parallel ST7789), `h2zero/NimBLE-Arduino` (`sdkconfig.h` sets `CONFIG_BT_NIMBLE_PINNED_TO_CORE=0` and `CONFIG_BT_CTRL_PINNED_TO_CORE=0` on Core 0, max 3 connections), and vendored `lib/esp-dsp` (`aes3` FFT uses 8-byte `ee.ldf.64.ip` loads and biquad uses 4-byte loads; `src/` uses **64-byte alignment**).
 
 ---
 
@@ -77,5 +77,5 @@ Use this file alongside `AUDIT_RULES.md` to catch real hardware, power-rail, pin
   - `coredump` (`data/coredump`, `0xFF0000`, `0x10000` / `64 KB`) — panic core-dump partition.
 - **Cache-Line, DMA & ESP32-S3 SIMD Alignment (`platformio.ini:103-105`, `AudioBufferManager.h`, `SystemState.cpp`):**
   - `CONFIG_ESP32S3_DATA_CACHE_LINE_64B=y` and `CONFIG_ESP32S3_INSTRUCTION_CACHE_LINE_64B=y` (`32 KB` I-cache) enforce **64-byte** cache lines on `ESP32-S3R8` Octal PSRAM/QIO Flash.
-  - `lib/esp-dsp` `aes3` SIMD functions require **>= 16-byte aligned** non-null pointers (misalignment causes `LoadStoreAlignment` panic). Firmware allocates PSRAM (`MALLOC_CAP_SPIRAM`), internal DSP (`MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT`), and I2S DMA (`MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL`) buffers via `heap_caps_aligned_alloc(64, ...)` (`AudioBufferManager.h:7-33`), and aligns static DMA/telemetry globals with `__attribute__((aligned(64)))` (`SystemState.cpp:53-58, 107-110`).
+  - `lib/esp-dsp` `aes3` SIMD functions require aligned non-null pointers (8-byte alignment for `dsps_fft2r_fc32_aes3_`, 4-byte for `dsps_biquad_f32_aes3`; misalignment causes `LoadStoreAlignment` panic). Firmware allocates PSRAM buffers—including `sramPitchLow` and `sramPitchHigh` (`MALLOC_CAP_SPIRAM`)—plus internal DSP (`MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT`) and I2S DMA (`MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL`) buffers via `heap_caps_aligned_alloc(64, ...)`, and aligns static DMA/telemetry globals with `__attribute__((aligned(64)))`.
   - Raw SPI Flash erase/write (`ffat` MSC sectors, OTA `Update.write`) disables XIP cache across **both** cores; `AudioDSPTask` and `LUTUpdateTask` MUST be parked (`dsp_ack_parked && lut_ack_parked`) beforehand.

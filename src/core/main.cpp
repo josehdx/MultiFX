@@ -109,7 +109,7 @@ void loop() {
     if (activeDSP) {
         uint32_t watermarkVal = 0;
 #ifdef ENABLE_ADVANCED_TELEMETRY
-        watermarkVal = lut_stack_watermark.load(std::memory_order_relaxed);
+        watermarkVal = dsp_stack_watermark.load(std::memory_order_relaxed);
 #endif
 
 #if defined(TARGET_LILYGO)
@@ -150,6 +150,17 @@ void loop() {
         executePanicReset();
     }
 
+    {
+        static uint32_t lastI2sHealCheck = 0;
+        uint32_t nowMs = (uint32_t)millis();
+        if (!dsp_is_paused.load(std::memory_order_acquire) &&
+            (I2SManager::rx_chan == NULL || I2SManager::tx_chan == NULL) &&
+            (int32_t)(nowMs - lastI2sHealCheck) >= 2000) {
+            lastI2sHealCheck = nowMs;
+            recoverDeadI2S();
+        }
+    }
+
     if (manualSaveRequested.exchange(false, std::memory_order_acq_rel)) {
         snprintf(uiDebugMessage, sizeof(uiDebugMessage), "SAVING NVS...");
         
@@ -165,65 +176,56 @@ void loop() {
                            0, false, latestBat, isMonoPolyActive.load(std::memory_order_acquire), uiDebugMessage);
         vTaskDelay(pdMS_TO_TICKS(50)); // Allow time for the SPI bus to paint the TFT
 #endif
-        if (dspLifecycleMutex) xSemaphoreTake(dspLifecycleMutex, portMAX_DELAY);
-        dsp_is_paused.store(true, std::memory_order_release);
-        for (int w = 0; w < 500 && (!dsp_ack_parked.load(std::memory_order_acquire) || !lut_ack_parked.load(std::memory_order_acquire)); ++w) {
-              vTaskDelay(pdMS_TO_TICKS(1));
-        }
-        
-        I2SManager::disableAndDestroyChannels();
-        
-        AppSettings currentSettings;
-        memset(&currentSettings, 0, sizeof(AppSettings));
-        uint16_t currentFxStates = 0;
-        
-        for(int i = 0; i < 10; i++) {
-            currentSettings.fxMem[i] = effectMemory[i];
-            for(int p = 0; p < 5; p++) {
-                currentSettings.params[i][p] = fxParams[i][p];
+        if (tryParkAudioTasks(500)) {
+            I2SManager::disableAndDestroyChannels();
+            
+            AppSettings currentSettings;
+            memset(&currentSettings, 0, sizeof(AppSettings));
+            uint16_t currentFxStates = 0;
+            
+            for(int i = 0; i < 10; i++) {
+                currentSettings.fxMem[i] = effectMemory[i];
+                for(int p = 0; p < 5; p++) {
+                    currentSettings.params[i][p] = fxParams[i][p];
+                }
+                if ((&activeDSP->w)[i]) currentFxStates |= (1 << i);
             }
-            if ((&activeDSP->w)[i]) currentFxStates |= (1 << i);
+            
+            uint32_t sr = currentSampleRate.load(std::memory_order_acquire);
+            settingsMgr.save(preferences,
+                               activeDSP->activeMode,
+                               activeDSP->latMode,
+                               activeDSP->fbIdx,
+                               isPB2WiperMode,
+                               isVolumeMode,
+                               currentFxStates,
+                               sr,
+                               &currentSettings,
+                               sizeof(AppSettings));
+                               
+            settingsNeedSaving = false;
+            
+            memset(delayBuffer, 0, MAX_BUFFER_SIZE * sizeof(int16_t));
+            memset(sramPitchLow, 0, SRAM_PITCH_BUF_SIZE * sizeof(int16_t));
+            memset(sramPitchHigh, 0, SRAM_PITCH_BUF_SIZE * sizeof(int16_t));
+            memset(fbDelayBuffer, 0, FB_BUFFER_SIZE * sizeof(int16_t));
+            memset(freezeBuffer, 0, FREEZE_BUFFER_SIZE * sizeof(int16_t));
+            if (diffuserBuf) memset(diffuserBuf, 0, 1024 * sizeof(float));
+            
+            hardwareSyncMuteFrames.store((sr / HOP_SIZE) * 0.40f, std::memory_order_release);
+            if (I2SManager::bringUpWithRetry(BoardHAL::getI2SConfig(sr), HOP_SIZE, 3)) {
+                vTaskDelay(pdMS_TO_TICKS(30));
+            }
+            
+            snprintf(uiDebugMessage, sizeof(uiDebugMessage), "SAVE COMPLETE");
+            
+            globalAudioResetRequested.store(true, std::memory_order_release);
+            std::atomic_thread_fence(std::memory_order_seq_cst);
+            
+            unparkAudioTasks(500);
+        } else {
+            snprintf(uiDebugMessage, sizeof(uiDebugMessage), "SAVE ABORTED");
         }
-        
-        settingsMgr.save(preferences,
-                           activeDSP->activeMode,
-                           activeDSP->latMode,
-                           activeDSP->fbIdx,
-                           isPB2WiperMode,
-                           isVolumeMode,
-                           currentFxStates,
-                           currentSampleRate.load(std::memory_order_acquire),
-                           &currentSettings,
-                           sizeof(AppSettings));
-                           
-        settingsNeedSaving = false;
-        
-        memset(delayBuffer, 0, MAX_BUFFER_SIZE * sizeof(int16_t));
-        memset(sramPitchLow, 0, SRAM_PITCH_BUF_SIZE * sizeof(int16_t));
-        memset(sramPitchHigh, 0, SRAM_PITCH_BUF_SIZE * sizeof(int16_t));
-        memset(fbDelayBuffer, 0, FB_BUFFER_SIZE * sizeof(int16_t));
-        memset(freezeBuffer, 0, FREEZE_BUFFER_SIZE * sizeof(int16_t));
-        if (diffuserBuf) memset(diffuserBuf, 0, 1024 * sizeof(float));
-        
-        if (I2SManager::bringUpWithRetry(BoardHAL::getI2SConfig(currentSampleRate.load(std::memory_order_acquire)), HOP_SIZE, 3)) {
-            vTaskDelay(pdMS_TO_TICKS(30));
-        }
-        
-        hardwareSyncMuteFrames.store((currentSampleRate.load(std::memory_order_acquire) / HOP_SIZE) * 0.40f, std::memory_order_release);
-        
-        snprintf(uiDebugMessage, sizeof(uiDebugMessage), "SAVE COMPLETE");
-        
-        globalAudioResetRequested.store(true, std::memory_order_release);
-        std::atomic_thread_fence(std::memory_order_seq_cst);
-        
-        dsp_is_paused.store(false, std::memory_order_release);
-        if (audioTaskHandle) xTaskNotifyGive(audioTaskHandle);
-        if (lutTaskHandle) xTaskNotifyGive(lutTaskHandle);
-        
-        for (int w = 0; w < 500 && (dsp_ack_parked.load(std::memory_order_acquire) || lut_ack_parked.load(std::memory_order_acquire)); ++w) {
-              vTaskDelay(pdMS_TO_TICKS(1));
-        }
-        if (dspLifecycleMutex) xSemaphoreGive(dspLifecycleMutex);
     }
 
     // panicResetRequested is cleared exclusively by Core 0 in AudioPipeline::handlePanicReset()

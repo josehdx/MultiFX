@@ -7,7 +7,8 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
-extern "C" bool i2sOnDmaQueueOverflow(i2s_chan_handle_t handle, i2s_event_data_t* event, void* user_ctx);
+extern "C" bool i2sOnRxQueueOverflow(i2s_chan_handle_t handle, i2s_event_data_t* event, void* user_ctx);
+extern "C" bool i2sOnTxQueueOverflow(i2s_chan_handle_t handle, i2s_event_data_t* event, void* user_ctx);
 
 class I2SManager {
 public:
@@ -41,11 +42,11 @@ public:
             }
             
             i2s_event_callbacks_t rxCbs = {};
-            rxCbs.on_recv_q_ovf = i2sOnDmaQueueOverflow;
+            rxCbs.on_recv_q_ovf = i2sOnRxQueueOverflow;
             i2s_channel_register_event_callback(t_rx, &rxCbs, NULL);
 
             i2s_event_callbacks_t txCbs = {};
-            txCbs.on_send_q_ovf = i2sOnDmaQueueOverflow;
+            txCbs.on_send_q_ovf = i2sOnTxQueueOverflow;
             i2s_channel_register_event_callback(t_tx, &txCbs, NULL);
 
             tx_chan = t_tx; 
@@ -76,7 +77,7 @@ public:
                 return true;
             }
             disableAndDestroyChannels();
-            vTaskDelay(pdMS_TO_TICKS(10));
+            vTaskDelay(pdMS_TO_TICKS(20 * (attempt + 1)));
         }
         return false;
     }

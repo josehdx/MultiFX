@@ -19,7 +19,7 @@ private:
     static inline unsigned long msc_last_write_time = 0;
     
     // Safety flag to prevent MSC from unpausing DSP if a different system triggered the pause
-    static inline bool msc_paused_dsp = false;
+    static inline std::atomic<bool> msc_paused_dsp{false};
     static inline SemaphoreHandle_t mscMutex = nullptr;
     static inline SemaphoreHandle_t mscPauseDoneSem = nullptr;
     static inline std::atomic<bool> msc_pause_requested{false};
@@ -28,39 +28,38 @@ private:
     static inline TaskHandle_t usbMscTaskHandle = NULL;
 
     // Called exclusively on usbMscTaskHandle so dspLifecycleMutex take/give share one owner task
-    static void pauseDSPOnWorker() {
-        if (!msc_paused_dsp) {
+    static bool pauseDSPOnWorker() {
+        if (!msc_paused_dsp.load(std::memory_order_acquire)) {
             DBG_PRINTLN("[USB] File copy in progress: Stopping DSP to protect flash...");
-            if (dspLifecycleMutex) xSemaphoreTake(dspLifecycleMutex, portMAX_DELAY);
-
-            dsp_is_paused.store(true, std::memory_order_release);
-            for (int w = 0; w < 500 && (!dsp_ack_parked.load(std::memory_order_acquire) || !lut_ack_parked.load(std::memory_order_acquire)); ++w) {
-                vTaskDelay(pdMS_TO_TICKS(1));
+            if (!tryParkAudioTasks(500)) {
+                return false;
             }
-
             I2SManager::disableAndDestroyChannels();
-            msc_paused_dsp = true;
+            msc_paused_dsp.store(true, std::memory_order_release);
         }
+        return true;
     }
 
-    static void ensureDSPPaused() {
-        if (msc_paused_dsp) return;
+    static bool ensureDSPPaused() {
+        if (msc_paused_dsp.load(std::memory_order_acquire)) return true;
         if (xTaskGetCurrentTaskHandle() == usbMscTaskHandle || usbMscTaskHandle == NULL) {
-            pauseDSPOnWorker();
+            return pauseDSPOnWorker();
         } else {
             msc_pause_requested.store(true, std::memory_order_release);
             xTaskNotifyGive(usbMscTaskHandle);
             if (mscPauseDoneSem) xSemaphoreTake(mscPauseDoneSem, portMAX_DELAY);
+            return msc_paused_dsp.load(std::memory_order_acquire);
         }
     }
 
-    static void flush_cb() {
+    static bool flush_cb() {
         if (msc_cache_dirty && msc_cache_sector != 0xFFFFFFFF && ffat_partition) {
-            ensureDSPPaused();
+            if (!ensureDSPPaused()) return false;
             esp_partition_erase_range(ffat_partition, msc_cache_sector * 4096, 4096);
             esp_partition_write(ffat_partition, msc_cache_sector * 4096, msc_cache, 4096);
             msc_cache_dirty = false;
         }
+        return true;
     }
 
     static int32_t read_cb(uint32_t lba, uint32_t offset, void* buffer, uint32_t bufsize) {
@@ -100,7 +99,10 @@ private:
             uint32_t bytes_to_write = min(bufsize - i, 4096 - sec_offset);
             
             if (sector != msc_cache_sector) {
-                flush_cb();
+                if (!flush_cb()) {
+                    if (mscMutex) xSemaphoreGive(mscMutex);
+                    return -1;
+                }
                 msc_cache_sector = sector;
                 esp_partition_read(ffat_partition, sector * 4096, msc_cache, 4096);
             }
@@ -140,7 +142,7 @@ private:
                     flush_cb();
                 }
 
-                if (msc_paused_dsp && !msc_cache_dirty && (!usbConnected || (millis() - msc_last_write_time > 2000))) {
+                if (msc_paused_dsp.load(std::memory_order_acquire) && !msc_cache_dirty && (!usbConnected || (millis() - msc_last_write_time > 2000))) {
                     DBG_PRINTLN("[USB] File copy complete or physically disconnected: Resuming DSP...");
                     
                     uint32_t currentSr = currentSampleRate.load(std::memory_order_acquire);
@@ -161,16 +163,8 @@ private:
 
                     std::atomic_thread_fence(std::memory_order_seq_cst);
                     
-                    dsp_is_paused.store(false, std::memory_order_release);
-                    msc_paused_dsp = false;
-                    
-                    if (audioTaskHandle) xTaskNotifyGive(audioTaskHandle);
-                    if (lutTaskHandle) xTaskNotifyGive(lutTaskHandle);
-                    
-                    for (int w = 0; w < 500 && (dsp_ack_parked.load(std::memory_order_acquire) || lut_ack_parked.load(std::memory_order_acquire)); ++w) {
-                        vTaskDelay(pdMS_TO_TICKS(1));
-                    }
-                    if (dspLifecycleMutex) xSemaphoreGive(dspLifecycleMutex);
+                    msc_paused_dsp.store(false, std::memory_order_release);
+                    unparkAudioTasks(500);
                 }
 
                 if (mscMutex) xSemaphoreGive(mscMutex);

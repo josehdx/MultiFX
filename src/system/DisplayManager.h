@@ -60,6 +60,9 @@ struct DisplayData {
     uint32_t phaseTears;
     uint32_t rxErrors;
     uint32_t txErrors;
+    uint32_t rxOverflows;
+    uint32_t txUnderflows;
+    uint32_t lutStackWatermark;
 };
 
 class DisplayManager {
@@ -170,7 +173,8 @@ private:
 
         if (d.peakDspCyc != cache.peakDspCyc || d.phaseTears != cache.phaseTears || 
             d.rxErrors != cache.rxErrors || d.txErrors != cache.txErrors || 
-            d.partialRx != cache.partialRx) return true;
+            d.partialRx != cache.partialRx || d.rxOverflows != cache.rxOverflows ||
+            d.txUnderflows != cache.txUnderflows || d.lutStackWatermark != cache.lutStackWatermark) return true;
 
         for (int i = 0; i < 10; i++) {
             if (d.fxStates[i] != cache.fxStates[i]) return true;
@@ -441,22 +445,23 @@ public:
                      (unsigned int)d.peakLatency);
                      
             char line2[128];
-            snprintf(line2, sizeof(line2), "RAM:%uK PS:%uK UDF:%u | %s", 
+            snprintf(line2, sizeof(line2), "RAM:%uK PS:%uK RXo:%u TXu:%u | %s", 
                      (unsigned int)(d.freeSRAM / 1024), (unsigned int)(d.freePSRAM / 1024), 
-                     (unsigned int)d.underflows, d.debugMsg);
+                     (unsigned int)d.rxOverflows, (unsigned int)d.txUnderflows, d.debugMsg);
 
             char line3[128];
-            snprintf(line3, sizeof(line3), "PkDSP:%lu | Err:%lu | Tear:%lu | pRX:%lu",
+            snprintf(line3, sizeof(line3), "Pk:%lu Err:%lu Stk:%u/%uB",
                      (unsigned long)d.peakDspCyc, 
                      (unsigned long)(d.rxErrors + d.txErrors), 
-                     (unsigned long)d.phaseTears, 
-                     (unsigned long)d.partialRx);
+                     (unsigned int)d.stackWatermark, 
+                     (unsigned int)d.lutStackWatermark);
 
             spr.drawString(line1, 20, 132, 1);
             spr.drawString(line2, 20, 144, 1);
             
-            // Turn text RED if there is a DSP deadline violation or Phase Sync failure
-            if (d.peakDspCyc > 160000 || d.rxErrors > 0 || d.txErrors > 0 || d.phaseTears > 0 || d.partialRx > 0) {
+            uint32_t dspBudgetCyc = (d.sampleRate == 96000) ? 160000u : 320000u;
+            // Turn text RED if there is a DSP deadline violation, DMA queue overflow, or I2S error
+            if (d.peakDspCyc > dspBudgetCyc || d.underflows > 0 || d.rxErrors > 0 || d.txErrors > 0) {
                 spr.setTextColor(TFT_RED, TFT_BLACK);
             }
             spr.drawString(line3, 20, 156, 1);

@@ -121,14 +121,32 @@ std::atomic<uint32_t> dbg_tx_errors{0};
 
 #ifdef ENABLE_ADVANCED_TELEMETRY
     std::atomic<uint32_t> audio_underflow_count{0};
+    std::atomic<uint32_t> i2s_rx_overflow_count{0};
+    std::atomic<uint32_t> i2s_tx_underflow_count{0};
     std::atomic<uint32_t> dsp_stack_watermark{0};
     std::atomic<uint32_t> lut_stack_watermark{0};
 #endif
 
-extern "C" bool IRAM_ATTR i2sOnDmaQueueOverflow(i2s_chan_handle_t handle, i2s_event_data_t* event, void* user_ctx) {
+extern "C" bool IRAM_ATTR i2sOnRxQueueOverflow(i2s_chan_handle_t handle, i2s_event_data_t* event, void* user_ctx) {
     (void)handle; (void)event; (void)user_ctx;
 #ifdef ENABLE_ADVANCED_TELEMETRY
-    audio_underflow_count.fetch_add(1, std::memory_order_relaxed);
+    if (!dsp_is_paused.load(std::memory_order_relaxed) &&
+        hardwareSyncMuteFrames.load(std::memory_order_relaxed) <= 0) {
+        i2s_rx_overflow_count.fetch_add(1, std::memory_order_relaxed);
+        audio_underflow_count.fetch_add(1, std::memory_order_relaxed);
+    }
+#endif
+    return false;
+}
+
+extern "C" bool IRAM_ATTR i2sOnTxQueueOverflow(i2s_chan_handle_t handle, i2s_event_data_t* event, void* user_ctx) {
+    (void)handle; (void)event; (void)user_ctx;
+#ifdef ENABLE_ADVANCED_TELEMETRY
+    if (!dsp_is_paused.load(std::memory_order_relaxed) &&
+        hardwareSyncMuteFrames.load(std::memory_order_relaxed) <= 0) {
+        i2s_tx_underflow_count.fetch_add(1, std::memory_order_relaxed);
+        audio_underflow_count.fetch_add(1, std::memory_order_relaxed);
+    }
 #endif
     return false;
 }

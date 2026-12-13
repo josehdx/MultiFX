@@ -12,6 +12,7 @@
 #include <atomic>
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
+#include "freertos/task.h"
 #include "driver/i2s_std.h"
 #include "esp_adc/adc_continuous.h"
 #include "esp_pm.h"
@@ -30,6 +31,8 @@
 #define FB_BUFFER_SIZE 8192
 #define FB_BUFFER_MASK 0x1FFF
 #define FREEZE_BUFFER_SIZE 131072
+#define DSP_TASK_STACK_BYTES 16384
+#define LUT_TASK_STACK_BYTES 6144
 
 struct __attribute__((aligned(64))) DSPCoreState {
     float fxMem[10];
@@ -121,6 +124,35 @@ extern TaskHandle_t audioTaskHandle, lutTaskHandle;
 extern StackType_t *dspTaskStack, *lutTaskStack;
 extern StaticTask_t *dspTaskTCB, *lutTaskTCB;
 
+inline bool tryParkAudioTasks(int timeoutMs = 500) {
+    if (dspLifecycleMutex) xSemaphoreTake(dspLifecycleMutex, portMAX_DELAY);
+    dsp_is_paused.store(true, std::memory_order_release);
+    for (int w = 0; w < timeoutMs && (!dsp_ack_parked.load(std::memory_order_acquire) || !lut_ack_parked.load(std::memory_order_acquire)); ++w) {
+        vTaskDelay(pdMS_TO_TICKS(1));
+    }
+    if (!dsp_ack_parked.load(std::memory_order_acquire) || !lut_ack_parked.load(std::memory_order_acquire)) {
+        dsp_is_paused.store(false, std::memory_order_release);
+        if (audioTaskHandle) xTaskNotifyGive(audioTaskHandle);
+        if (lutTaskHandle) xTaskNotifyGive(lutTaskHandle);
+        for (int w = 0; w < 100 && (dsp_ack_parked.load(std::memory_order_acquire) || lut_ack_parked.load(std::memory_order_acquire)); ++w) {
+            vTaskDelay(pdMS_TO_TICKS(1));
+        }
+        if (dspLifecycleMutex) xSemaphoreGive(dspLifecycleMutex);
+        return false;
+    }
+    return true;
+}
+
+inline void unparkAudioTasks(int timeoutMs = 500) {
+    dsp_is_paused.store(false, std::memory_order_release);
+    if (audioTaskHandle) xTaskNotifyGive(audioTaskHandle);
+    if (lutTaskHandle) xTaskNotifyGive(lutTaskHandle);
+    for (int w = 0; w < timeoutMs && (dsp_ack_parked.load(std::memory_order_acquire) || lut_ack_parked.load(std::memory_order_acquire)); ++w) {
+        vTaskDelay(pdMS_TO_TICKS(1));
+    }
+    if (dspLifecycleMutex) xSemaphoreGive(dspLifecycleMutex);
+}
+
 extern int writeIndex, fbDelayWriteIdx, sramWriteIdx;
 
 extern std::atomic<bool> asyncLutUpdateRequested;
@@ -160,6 +192,8 @@ extern std::atomic<uint32_t> dbg_tx_errors;
 
 #ifdef ENABLE_ADVANCED_TELEMETRY
     extern std::atomic<uint32_t> audio_underflow_count;
+    extern std::atomic<uint32_t> i2s_rx_overflow_count;
+    extern std::atomic<uint32_t> i2s_tx_underflow_count;
     extern std::atomic<uint32_t> dsp_stack_watermark;
     extern std::atomic<uint32_t> lut_stack_watermark;
 #endif

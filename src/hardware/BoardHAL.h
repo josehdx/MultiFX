@@ -185,6 +185,15 @@ public:
             dData.phaseTears = dbg_phase_tears.load(std::memory_order_relaxed);
             dData.rxErrors = dbg_rx_errors.load(std::memory_order_relaxed);
             dData.txErrors = dbg_tx_errors.load(std::memory_order_relaxed);
+#ifdef ENABLE_ADVANCED_TELEMETRY
+            dData.rxOverflows = i2s_rx_overflow_count.load(std::memory_order_relaxed);
+            dData.txUnderflows = i2s_tx_underflow_count.load(std::memory_order_relaxed);
+            dData.lutStackWatermark = lut_stack_watermark.load(std::memory_order_relaxed);
+#else
+            dData.rxOverflows = 0;
+            dData.txUnderflows = 0;
+            dData.lutStackWatermark = 0;
+#endif
             
             displayManager.render(dData);
         }

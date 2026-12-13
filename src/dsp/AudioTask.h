@@ -56,7 +56,8 @@ static void IRAM_ATTR __attribute__((optimize("Ofast"))) AudioDSPTask(void * pvP
                 continue; 
             }
         } else {
-            vTaskDelay(pdMS_TO_TICKS(2));
+            if (wdtSubscribed && ((++wdtFeedDiv) & 15u) == 0u) esp_task_wdt_reset();
+            vTaskDelay(pdMS_TO_TICKS(5));
             continue;
         }
 

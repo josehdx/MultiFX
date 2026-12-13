@@ -45,9 +45,9 @@ public:
         }
 
         DBG_PRINTLN("[INIT 3/8] Allocating System Tables, Audio Buffers & Task Stacks...");
-        dspTaskStack = (StackType_t*)heap_caps_aligned_alloc(16, 8192, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+        dspTaskStack = (StackType_t*)heap_caps_aligned_alloc(16, DSP_TASK_STACK_BYTES, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
         dspTaskTCB = (StaticTask_t*)heap_caps_aligned_alloc(16, sizeof(StaticTask_t), MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
-        lutTaskStack = (StackType_t*)heap_caps_aligned_alloc(16, 3072, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+        lutTaskStack = (StackType_t*)heap_caps_aligned_alloc(16, LUT_TASK_STACK_BYTES, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
         lutTaskTCB   = (StaticTask_t*)heap_caps_aligned_alloc(16, sizeof(StaticTask_t), MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
         if (!dspTaskStack || !dspTaskTCB || !lutTaskStack || !lutTaskTCB) {
             abort();
@@ -130,10 +130,10 @@ public:
         dsp_is_paused.store(true, std::memory_order_release);
 
         if (dspTaskStack != nullptr && dspTaskTCB != nullptr) {
-            audioTaskHandle = xTaskCreateStaticPinnedToCore(AudioDSPTask, "DSP", 8192, NULL, 20, dspTaskStack, dspTaskTCB, 0);
+            audioTaskHandle = xTaskCreateStaticPinnedToCore(AudioDSPTask, "DSP", DSP_TASK_STACK_BYTES, NULL, 20, dspTaskStack, dspTaskTCB, 0);
         }
         if (lutTaskStack != nullptr && lutTaskTCB != nullptr) {
-            lutTaskHandle = xTaskCreateStaticPinnedToCore(LUTUpdateTask, "LUT_Task", 3072, NULL, 1, lutTaskStack, lutTaskTCB, 1);
+            lutTaskHandle = xTaskCreateStaticPinnedToCore(LUTUpdateTask, "LUT_Task", LUT_TASK_STACK_BYTES, NULL, 1, lutTaskStack, lutTaskTCB, 1);
         }
 
         // Wait for tasks to spin up and park safely (bounded)

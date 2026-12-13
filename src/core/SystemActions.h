@@ -151,10 +151,9 @@ inline void cycleLatencyMode() {
 // Executed safely outside interrupts
 inline void executeLatencyCycle() {
     snprintf(uiDebugMessage, sizeof(uiDebugMessage), "LATENCY CYCLE");
-    if (dspLifecycleMutex) xSemaphoreTake(dspLifecycleMutex, portMAX_DELAY);
-    dsp_is_paused.store(true, std::memory_order_release);
-    for (int w = 0; w < 500 && (!dsp_ack_parked.load(std::memory_order_acquire) || !lut_ack_parked.load(std::memory_order_acquire)); ++w) {
-        vTaskDelay(pdMS_TO_TICKS(1));
+    if (!tryParkAudioTasks(500)) {
+        snprintf(uiDebugMessage, sizeof(uiDebugMessage), "PARK TIMEOUT");
+        return;
     }
     
     I2SManager::disableAndDestroyChannels();
@@ -169,22 +168,16 @@ inline void executeLatencyCycle() {
     if (diffuserBuf) memset(diffuserBuf, 0, 1024 * sizeof(float));
     
     uint32_t currentSr = currentSampleRate.load(std::memory_order_acquire);
+    hardwareSyncMuteFrames.store((currentSr / HOP_SIZE) * 0.40f, std::memory_order_release);
     if (!I2SManager::bringUpWithRetry(BoardHAL::getI2SConfig(currentSr), HOP_SIZE, 3)) {
         snprintf(uiDebugMessage, sizeof(uiDebugMessage), "I2S REINIT ERR");
     }
 
     globalAudioResetRequested.store(true, std::memory_order_release);
-    dspNeedsCommit = true; 
+    dspNeedsCommit.store(true, std::memory_order_release);
     std::atomic_thread_fence(std::memory_order_seq_cst);
     
-    dsp_is_paused.store(false, std::memory_order_release);
-    if (audioTaskHandle) xTaskNotifyGive(audioTaskHandle);
-    if (lutTaskHandle) xTaskNotifyGive(lutTaskHandle);
-    
-    for (int w = 0; w < 500 && (dsp_ack_parked.load(std::memory_order_acquire) || lut_ack_parked.load(std::memory_order_acquire)); ++w) {
-        vTaskDelay(pdMS_TO_TICKS(1));
-    }
-    if (dspLifecycleMutex) xSemaphoreGive(dspLifecycleMutex);
+    unparkAudioTasks(500);
     
     settingsNeedSaving = true; 
     lastParameterChangeTime = millis();
@@ -202,10 +195,9 @@ inline void executeSampleRateCycle() {
     uint32_t targetSr = (prevSr == 96000) ? 48000 : 96000;
     snprintf(uiDebugMessage, sizeof(uiDebugMessage), "SR TOGGLE: %lu", targetSr);
     
-    if (dspLifecycleMutex) xSemaphoreTake(dspLifecycleMutex, portMAX_DELAY);
-    dsp_is_paused.store(true, std::memory_order_release);
-    for (int w = 0; w < 500 && (!dsp_ack_parked.load(std::memory_order_acquire) || !lut_ack_parked.load(std::memory_order_acquire)); ++w) {
-        vTaskDelay(pdMS_TO_TICKS(1));
+    if (!tryParkAudioTasks(500)) {
+        snprintf(uiDebugMessage, sizeof(uiDebugMessage), "PARK TIMEOUT");
+        return;
     }
     
     settingsNeedSaving = false;
@@ -242,14 +234,7 @@ inline void executeSampleRateCycle() {
     
     std::atomic_thread_fence(std::memory_order_seq_cst);
     
-    dsp_is_paused.store(false, std::memory_order_release);
-    if (audioTaskHandle) xTaskNotifyGive(audioTaskHandle);
-    if (lutTaskHandle) xTaskNotifyGive(lutTaskHandle);
-    
-    for (int w = 0; w < 500 && (dsp_ack_parked.load(std::memory_order_acquire) || lut_ack_parked.load(std::memory_order_acquire)); ++w) {
-        vTaskDelay(pdMS_TO_TICKS(1));
-    }
-    if (dspLifecycleMutex) xSemaphoreGive(dspLifecycleMutex);
+    unparkAudioTasks(500);
     
     pedals.triggerSystemRecovery(); 
     settingsNeedSaving = true; 
@@ -279,13 +264,11 @@ inline void turnScreenOn() {
 }
 
 inline void goToLightSleep() {
-    turnScreenOff();
-    
-    if (dspLifecycleMutex) xSemaphoreTake(dspLifecycleMutex, portMAX_DELAY);
-    dsp_is_paused.store(true, std::memory_order_release);
-    for (int w = 0; w < 500 && (!dsp_ack_parked.load(std::memory_order_acquire) || !lut_ack_parked.load(std::memory_order_acquire)); ++w) {
-        vTaskDelay(pdMS_TO_TICKS(1));
+    if (!tryParkAudioTasks(500)) {
+        lastActivityTime.store((uint32_t)millis(), std::memory_order_relaxed);
+        return;
     }
+    turnScreenOff();
     
     I2SManager::disableAndDestroyChannels();
     
@@ -326,16 +309,30 @@ inline void goToLightSleep() {
 
     std::atomic_thread_fence(std::memory_order_seq_cst);
     
-    dsp_is_paused.store(false, std::memory_order_release);
-    if (audioTaskHandle) xTaskNotifyGive(audioTaskHandle);
-    if (lutTaskHandle) xTaskNotifyGive(lutTaskHandle);
-    
-    for (int w = 0; w < 500 && (dsp_ack_parked.load(std::memory_order_acquire) || lut_ack_parked.load(std::memory_order_acquire)); ++w) {
-        vTaskDelay(pdMS_TO_TICKS(1));
-    }
-    if (dspLifecycleMutex) xSemaphoreGive(dspLifecycleMutex);
+    unparkAudioTasks(500);
     
     turnScreenOn();
     pedals.triggerSystemRecovery(); 
     lastActivityTime.store((uint32_t)millis(), std::memory_order_relaxed);
+}
+
+inline void recoverDeadI2S() {
+    if (dsp_is_paused.load(std::memory_order_acquire)) return;
+    if (I2SManager::rx_chan != NULL && I2SManager::tx_chan != NULL) return;
+    if (!tryParkAudioTasks(500)) return;
+
+    if (I2SManager::rx_chan == NULL || I2SManager::tx_chan == NULL) {
+        I2SManager::disableAndDestroyChannels();
+        uint32_t sr = currentSampleRate.load(std::memory_order_acquire);
+        hardwareSyncMuteFrames.store((sr / HOP_SIZE) * 0.40f, std::memory_order_release);
+        globalAudioResetRequested.store(true, std::memory_order_release);
+        if (I2SManager::bringUpWithRetry(BoardHAL::getI2SConfig(sr), HOP_SIZE, 3)) {
+            snprintf(uiDebugMessage, sizeof(uiDebugMessage), "I2S RECOVERED");
+            vTaskDelay(pdMS_TO_TICKS(30));
+        } else {
+            snprintf(uiDebugMessage, sizeof(uiDebugMessage), "I2S RETRY FAIL");
+        }
+        std::atomic_thread_fence(std::memory_order_seq_cst);
+    }
+    unparkAudioTasks(500);
 }

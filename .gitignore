@@ -10,3 +10,17 @@ logs/
 .DS_Store
 .clinerules
 .aider*
+
+# Runtime logs (keep .gitkeep directory placeholders)
+
+logs/*
+
+!logs/.gitkeep
+
+!logs/**/
+
+!logs/**/.gitkeep
+
+*.log
+
+*.jsonl

@@ -1,5 +1,9 @@
 # MultiFX Firmware — Changelog
 
+## [1.0.4] — 2026-12-14
+### Changed
+- Automated pre-commit firmware bump covering `.gitignore`, `build.log`.
+
 ## [1.0.3] — 2026-12-13
 ### Changed
 - Automated pre-commit firmware bump covering `AUDIT_RULES.md`, `HARDWARE_REF.md`, `build.log`, `src/core/SystemActions.h`, `src/core/SystemBootloader.h`, `src/core/SystemState.cpp` (+7 more).

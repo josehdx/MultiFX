@@ -1,5 +1,9 @@
 # MultiFX Firmware — Changelog
 
+## [1.0.5] — 2026-12-14
+### Changed
+- Automated pre-commit firmware bump covering `AI_SNAPSHOT.md`.
+
 ## [1.0.4] — 2026-12-14
 ### Changed
 - Automated pre-commit firmware bump covering `.gitignore`, `build.log`.

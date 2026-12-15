@@ -1,5 +1,9 @@
 # MultiFX Firmware — Changelog
 
+## [1.0.6] — 2026-12-15
+### Changed
+- Automated pre-commit firmware bump covering `AI_SNAPSHOT.md`, `scripts/__pycache__/bump_version.cpython-314.pyc`, `scripts/__pycache__/hil_soak_test.cpython-314.pyc`, `scripts/__pycache__/pio_version.cpython-314.pyc`, `scripts/__pycache__/verify_kicad_pinmap.cpython-314.pyc`.
+
 ## [1.0.5] — 2026-12-14
 ### Changed
 - Automated pre-commit firmware bump covering `AI_SNAPSHOT.md`.

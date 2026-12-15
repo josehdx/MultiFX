@@ -4,13 +4,14 @@
 
 - **Repository:** `MultiFX`
 - **Detected Stack:** `Arduino / PlatformIO` (`arduino`)
-- **Tracked/Text Files Scanned:** `466` files (1909.2 KB excluding build/cache/binary/secrets)
+- **Tracked/Text Files Scanned:** `466` files (1909.3 KB excluding build/cache/binary/secrets)
 - **Top File Types:** `.c` (172), `.h` (114), `.s` (92), `.cpp` (21), `(no ext)` (14), `.md` (12), `.py` (8), `.rst` (7)
 
 ## Git Status, Recent Commits & Redacted Env
 ```
 
 -- git log -n 8 --oneline --
+ed9f6fe sync
 9dfe50c fw update
 e024156 sync
 c996d09 bug_red
@@ -18,7 +19,6 @@ c996d09 bug_red
 01c78a3 automation
 208d90b hw list fixed
 7e9b603 hw list
-8ac67fd Sync local work to main
 ```
 
 ## Project File Tree (Filtered)
@@ -26,7 +26,7 @@ c996d09 bug_red
   .cbmignore                                                        350 bytes
   .gitignore                                                        291 bytes
   AUDIT_RULES.md                                                  14687 bytes
-  CHANGELOG.md                                                     1496 bytes
+  CHANGELOG.md                                                     1599 bytes
   CLAUDE.md                                                        1403 bytes
   GEMINI.md                                                        5598 bytes
   HARDWARE_REF.md                                                 10309 bytes
@@ -472,7 +472,7 @@ c996d09 bug_red
    42: ---
    43: 
    44: ## Firmware Version & Automation Layers
-   45: - **Firmware Release Stamp (`VERSION.txt`):** Canonical SemVer string (`1.0.4`, injected as `-D FW_VERSION` at build time via `scripts/pio_version.py` and auto-bumped on commit via `.githooks/pre-commit` + `scripts/bump_version.py`).
+   45: - **Firmware Release Stamp (`VERSION.txt`):** Canonical SemVer string (`1.0.5`, injected as `-D FW_VERSION` at build time via `scripts/pio_version.py` and auto-bumped on commit via `.githooks/pre-commit` + `scripts/bump_version.py`).
    46: - **Layer 1 — Build, Logged USB-Serial Upload & USB-MSC OTA Deploy (`scripts/upload_fw.sh`, `scripts/deploy_ota.sh`, `.vscode/tasks.json`):** Uploads via USB-Serial (`logs/upload/latest.log`, optional `--monitor` -> `logs/monitor/latest.log`) or stages `firmware.bin <= 4 MB` onto the `ffat` USB MSC drive (`logs/deploy_ota/latest.log`), preserving `nvs`.
    47: - **Layer 2 — Zero-Hardware Build & Static Gate (`scripts/verify_build.sh`):** Verifies `VERSION.txt` sync, Python/Bash syntax, `pio run -e lilygo-t-display-s3`, `compile_commands.json`, and `cppcheck` on `src/`.
    48: - **Layer 3 — Host-Native DSP & MIDI Unit Tests (`pio test -e native`, `test/test_native/test_main.cpp`):** Runs pitch LUT, battery curve, MIDI CC routing, ring-buffer wrap, and `NaN`/`Inf` safety checks natively on macOS.
@@ -564,30 +564,34 @@ c996d09 bug_red
    80: - **Out-of-Scope Archive Paths (Ignore Completely):** `lib/esp-dsp/**` (410 vendored Espressif files), `src/hardware/BananaHardware.h`, `partitions.csv` (8 MB Banana Pi table), `src/system/StressTester.h` (`ENABLE_STRESS_TESTER` off), and `Whammy_S3_MultiFX_User_Manual.pdf`.
 ```
 
-### `CHANGELOG.md` (1496 bytes, 22 lines)
+### `CHANGELOG.md` (1599 bytes, 26 lines)
 ```markdown
     1: # MultiFX Firmware — Changelog
     2: 
-    3: ## [1.0.4] — 2026-12-14
+    3: ## [1.0.5] — 2026-12-14
     4: ### Changed
-    5: - Automated pre-commit firmware bump covering `.gitignore`, `build.log`.
+    5: - Automated pre-commit firmware bump covering `AI_SNAPSHOT.md`.
     6: 
-    7: ## [1.0.3] — 2026-12-13
+    7: ## [1.0.4] — 2026-12-14
     8: ### Changed
-    9: - Automated pre-commit firmware bump covering `AUDIT_RULES.md`, `HARDWARE_REF.md`, `build.log`, `src/core/SystemActions.h`, `src/core/SystemBootloader.h`, `src/core/SystemState.cpp` (+7 more).
+    9: - Automated pre-commit firmware bump covering `.gitignore`, `build.log`.
    10: 
-   11: ## [1.0.2] — 2026-12-13
+   11: ## [1.0.3] — 2026-12-13
    12: ### Changed
-   13: - Automated pre-commit firmware bump covering `build.log`, `src/control/MidiHandler.h`, `src/control/MidiRouter.h`, `src/core/SystemActions.h`, `src/core/SystemBootloader.h`, `src/core/SystemState.cpp` (+11 more).
+   13: - Automated pre-commit firmware bump covering `AUDIT_RULES.md`, `HARDWARE_REF.md`, `build.log`, `src/core/SystemActions.h`, `src/core/SystemBootloader.h`, `src/core/SystemState.cpp` (+7 more).
    14: 
-   15: ## [1.0.1] — 2026-12-11
+   15: ## [1.0.2] — 2026-12-13
    16: ### Changed
-   17: - Automated pre-commit firmware bump covering `.gitignore`, `.vscode/tasks.json`, `logs/verify_build/verify_build_20261211_184624.log`, `platformio.ini`, `scripts/__pycache__/bump_version.cpython-314.pyc`, `scripts/__pycache__/hil_soak_test.cpython-314.pyc` (+25 more).
+   17: - Automated pre-commit firmware bump covering `build.log`, `src/control/MidiHandler.h`, `src/control/MidiRouter.h`, `src/core/SystemActions.h`, `src/core/SystemBootloader.h`, `src/core/SystemState.cpp` (+11 more).
    18: 
-   19: ## [1.0.0] — 2026-12-11
-   20: ### Added
-   21: - Canonical `VERSION.txt` release tracking (`-D FW_VERSION` via `scripts/pio_version.py`) and `.githooks/pre-commit` auto-versioning.
-   22: - Five-layer automation suite: USB-MSC OTA deployment (`scripts/deploy_ota.sh`), zero-hardware build/static gate (`scripts/verify_build.sh`), host-native C++ DSP/MIDI unit tests (`test/test_native/test_main.cpp`), HIL USB-MIDI soak & core-dump decoder (`scripts/hil_soak_test.py`, `scripts/decode_coredump.sh`), and KiCad-to-firmware pinout verifier (`scripts/verify_kicad_pinmap.py`).
+   19: ## [1.0.1] — 2026-12-11
+   20: ### Changed
+   21: - Automated pre-commit firmware bump covering `.gitignore`, `.vscode/tasks.json`, `logs/verify_build/verify_build_20261211_184624.log`, `platformio.ini`, `scripts/__pycache__/bump_version.cpython-314.pyc`, `scripts/__pycache__/hil_soak_test.cpython-314.pyc` (+25 more).
+   22: 
+   23: ## [1.0.0] — 2026-12-11
+   24: ### Added
+   25: - Canonical `VERSION.txt` release tracking (`-D FW_VERSION` via `scripts/pio_version.py`) and `.githooks/pre-commit` auto-versioning.
+   26: - Five-layer automation suite: USB-MSC OTA deployment (`scripts/deploy_ota.sh`), zero-hardware build/static gate (`scripts/verify_build.sh`), host-native C++ DSP/MIDI unit tests (`test/test_native/test_main.cpp`), HIL USB-MIDI soak & core-dump decoder (`scripts/hil_soak_test.py`, `scripts/decode_coredump.sh`), and KiCad-to-firmware pinout verifier (`scripts/verify_kicad_pinmap.py`).
 ```
 
 ### `CLAUDE.md` (1403 bytes, 15 lines)

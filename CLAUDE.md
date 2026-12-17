@@ -1,15 +1,16 @@
-# MultiFX (ESP32-S3 / PlatformIO) — AI Auditor & Coding Agent Guide
+# MultiFX (ESP32-S3 / PlatformIO) — Claude Code Agent Guide
 
-## Active Build Target & Scope
-- **Primary Hardware:** LilyGO T-Display-S3 (`[env:lilygo-t-display-s3]`, `-D TARGET_LILYGO`, 16 MB QIO Flash `partitions_16MB.csv`, 8 MB Octal PSRAM, `include/tft_setup.h`) on the 4-layer `olekopyto/audiofx` carrier PCB (`PCM1808` ADC + `GY-PCM5102` DAC).
-- **Ignored Files:** `[env:bpi-leaf-s3]`, `TARGET_BANANA`, `src/hardware/BananaHardware.h`, `partitions.csv`, disabled `src/system/StressTester.h`, `scripts/**`, `test/**`, and third-party `lib/esp-dsp/**` internals (`FP-06`).
-- **Firmware Version & Automation:** Canonical version lives in `VERSION.txt` (injected as `-D FW_VERSION` via `scripts/pio_version.py`; auto-bumped on commit via `scripts/bump_version.py` + `.githooks/pre-commit`; verified via `./scripts/verify_build.sh`).
-- **Ignored Non-Live States:** Knob/Editor mode (`isKnobEditMode`, `showKnobModeScreen`, `ESP.restart()`), Saving screens (`showSavingScreen`, `manualSaveRequested`), cosmetic UI, and `#if 0` / `#if ENABLE_SERIAL_DEBUG` (`0`) blocks.
-- **Audit Mode:** Strictly read-only during QA audits; cite exact relative file path + symbol + verbatim 3–8 line code quote.
+## Workflow & Verification (Claude Code / CLI)
+- **Active Build Target:** LilyGO T-Display-S3 (`[env:lilygo-t-display-s3]`, `-D TARGET_LILYGO`, 16 MB QIO Flash `partitions_16MB.csv`, 8 MB Octal PSRAM, `include/tft_setup.h`) on the 4-layer `olekopyto/audiofx` carrier PCB (`PCM1808` ADC + `GY-PCM5102` DAC).
+- **Build & Static Gate:** Run `./scripts/verify_build.sh` (or `./scripts/verify_build.sh --quick --no-log` for doc/script changes) and `pio run -e lilygo-t-display-s3` before committing.
+- **Firmware Version Automation:** Canonical version lives in `VERSION.txt` (injected as `-D FW_VERSION` via `scripts/pio_version.py`; auto-bumped on commit via `scripts/bump_version.py` + `.githooks/pre-commit`).
+- **Audit Mode:** Strictly read-only during QA audits. Enforce `FP-01` through `FP-08`, §6 Core/Lock Matrix (including Core 0 NimBLE override), §7 exclusions, and §8 disproof-first verification from `AUDIT_RULES.md`.
 
-## Canonical Firmware Audit Rules & Hardware Reference
-Always load and enforce these project references before auditing or reviewing firmware changes:
+## Canonical Ground-Truth Imports
+Always load and enforce these project references before auditing or modifying firmware:
 
+@AGENTS.md
 @GEMINI.md
 @AUDIT_RULES.md
 @HARDWARE_REF.md
+@notes/HW setup multiFX.md

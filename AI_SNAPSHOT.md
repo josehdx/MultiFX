@@ -4,13 +4,14 @@
 
 - **Repository:** `MultiFX`
 - **Detected Stack:** `Arduino / PlatformIO` (`arduino`)
-- **Tracked/Text Files Scanned:** `466` files (1909.3 KB excluding build/cache/binary/secrets)
-- **Top File Types:** `.c` (172), `.h` (114), `.s` (92), `.cpp` (21), `(no ext)` (14), `.md` (12), `.py` (8), `.rst` (7)
+- **Tracked/Text Files Scanned:** `467` files (1915.3 KB excluding build/cache/binary/secrets)
+- **Top File Types:** `.c` (172), `.h` (114), `.s` (92), `.cpp` (21), `(no ext)` (14), `.md` (13), `.py` (8), `.rst` (7)
 
 ## Git Status, Recent Commits & Redacted Env
 ```
 
 -- git log -n 8 --oneline --
+9b0f1cd sync
 ed9f6fe sync
 9dfe50c fw update
 e024156 sync
@@ -18,19 +19,19 @@ c996d09 bug_red
 68cfdee FW update
 01c78a3 automation
 208d90b hw list fixed
-7e9b603 hw list
 ```
 
 ## Project File Tree (Filtered)
 ```
   .cbmignore                                                        350 bytes
   .gitignore                                                        291 bytes
-  AUDIT_RULES.md                                                  14687 bytes
-  CHANGELOG.md                                                     1599 bytes
-  CLAUDE.md                                                        1403 bytes
-  GEMINI.md                                                        5598 bytes
-  HARDWARE_REF.md                                                 10309 bytes
-  README.md                                                        4487 bytes
+  AGENTS.md                                                        2725 bytes
+  AUDIT_RULES.md                                                  17230 bytes
+  CHANGELOG.md                                                     1917 bytes
+  CLAUDE.md                                                        1198 bytes
+  GEMINI.md                                                        5715 bytes
+  HARDWARE_REF.md                                                 10490 bytes
+  README.md                                                        4922 bytes
   VERSION.txt                                                         6 bytes
   partitions.csv                                                    304 bytes
   partitions_16MB.csv                                               304 bytes
@@ -272,11 +273,10 @@ c996d09 bug_red
   lib/esp-dsp/modules/math/add/fixed/dsps_add_s16_ansi.c            717 bytes
   lib/esp-dsp/modules/math/add/fixed/dsps_add_s8_aes3.S            2962 bytes
   lib/esp-dsp/modules/math/add/fixed/dsps_add_s8_ansi.c             707 bytes
-  lib/esp-dsp/modules/math/add/float/dsps_add_f32_ae32.S           2053 bytes
-  ... (216 additional files omitted from tree)
+  ... (217 additional files omitted from tree)
 ```
 
-## Source & Config Snapshot (15/319 files, mode=sliced)
+## Source & Config Snapshot (15/320 files, mode=sliced)
 ### `platformio.ini` (3999 bytes, 145 lines)
 ```ini
     1: [platformio]
@@ -426,7 +426,7 @@ c996d09 bug_red
   145: extra_scripts = pre:scripts/pio_version.py
 ```
 
-### `README.md` (4487 bytes, 50 lines)
+### `README.md` (4922 bytes, 51 lines)
 ```markdown
     1: # MultiFX — ESP32-S3 Real-Time Guitar Multi-Effects Processor
     2: 
@@ -440,8 +440,8 @@ c996d09 bug_red
    10:   - **Input:** Guitar TRS (`J12`) -> self-biased `J201` JFET buffer -> **TI `PCM1808`** 24-bit I2S ADC (`MCLK=GPIO 43` 384x, `BCLK=GPIO 44`, `WS=GPIO 18`, `DIN=GPIO 17`).
    11:   - **Output:** **TI `PCM5102A`** (`GY-PCM5102`, `DOUT=GPIO 21`, internal BCK PLL) -> `SP3T` routing switch -> TRS output (`J11`).
    12: - **Dual-Core FreeRTOS Partitioning:**
-   13:   - **Core 0 (`AudioDSPTask`, Priority 20, `IRAM_ATTR`):** Dedicated lock-free real-time I2S DMA + DSP engine (`Whammy`, `MonoPolyTracker`, `Freeze`, `Feedback`, `Harmony`, `Capo`, `Synth`, `Pad`, `Chorus`, `Swell`, `Vibrato`).
-   14:   - **Core 1 (`loopTask`, `LUTUpdateTask`, `USB_MSC_Task`, NimBLE, TinyUSB):** 8-bit parallel `ST7789` 320x170 TFT UI (`TFT_eSPI`), expression pedal/knob ADC polling (`PB1..PB3`, `PAR1`), async 16384-point PSRAM pitch LUT generation, dual-role BLE MIDI (`M-VAVE` / `NUX` / Host), USB MIDI, and TinyUSB FATFS Mass Storage (`ffat`) + OTA updates.
+   13:   - **Core 0 (`AudioDSPTask` Priority 20 `IRAM_ATTR`, plus NimBLE Host & Controller via `sdkconfig.h`):** Dedicated lock-free real-time I2S DMA + DSP engine (`Whammy`, `MonoPolyTracker`, `Freeze`, `Feedback`, `Harmony`, `Capo`, `Synth`, `Pad`, `Chorus`, `Swell`, `Vibrato`), alongside dual-role BLE MIDI (`M-VAVE` / `NUX` / Host; precompiled `sdkconfig.h` overrides `platformio.ini` to pin NimBLE to Core 0).
+   14:   - **Core 1 (`loopTask`, `LUTUpdateTask`, `USB_MSC_Task`, TinyUSB):** 8-bit parallel `ST7789` 320x170 TFT UI (`TFT_eSPI`), expression pedal/knob ADC polling (`PB1..PB3`, `PAR1`), async 16384-point PSRAM pitch LUT generation, BLE state machine/UI handling, USB MIDI, and TinyUSB FATFS Mass Storage (`ffat`) + OTA updates.
    15: 
    16: ---
    17: 
@@ -464,23 +464,50 @@ c996d09 bug_red
    34: | File | Purpose |
    35: | :--- | :--- |
    36: | **`GEMINI.md`** | Primary entrypoint for **Gemini** and online chat AI audits: mandatory reading order, hard exclusions, 40-file Stage 1–4 manifest, and citation rules. |
-   37: | **`AUDIT_RULES.md`** | Canonical live-rig QA rules, `P0-Crash` / `P1-Freeze` / `P2-Risk` definitions, False-Positive Registry (`FP-01` through `FP-06`), and §6 Task/Priority/Lock Matrix. |
-   38: | **`HARDWARE_REF.md`** | Verified `LilyGO T-Display-S3` schematic reference (`GPIO 15` `PWR_EN` vs. `GPIO 38` `TFT_BL`, pin map, 16 MB flash partitions, 64-byte SIMD alignment). |
+   37: | **`AUDIT_RULES.md`** | Canonical live-rig QA rules, `P0-Crash` / `P1-Freeze` / `P2-Risk` definitions, False-Positive Registry (`FP-01` through `FP-08`), §6 Task/Priority/Lock Matrix, and §8 Mode A -> Mode B handoff contract. |
+   38: | **`HARDWARE_REF.md`** | Verified `LilyGO T-Display-S3` schematic reference (`GPIO 15` `PWR_EN` vs. `GPIO 38` `TFT_BL`, pin map, 16 MB flash partitions, 64B/16B/8B alignment tiers). |
    39: | **`notes/HW setup multiFX.md`** | Passive KiCad hardware specification for the 4-layer `olekopyto/audiofx` carrier PCB (`PSU`, `J201` + `PCM1808`, `PCM5102A`, `PB1..PB3`, `PK1..PK5`). |
-   40: | **`CLAUDE.md`** | Project entrypoint for Claude Code and local/cloud CLI coding agents. |
-   41: 
-   42: ---
-   43: 
-   44: ## Firmware Version & Automation Layers
-   45: - **Firmware Release Stamp (`VERSION.txt`):** Canonical SemVer string (`1.0.5`, injected as `-D FW_VERSION` at build time via `scripts/pio_version.py` and auto-bumped on commit via `.githooks/pre-commit` + `scripts/bump_version.py`).
-   46: - **Layer 1 — Build, Logged USB-Serial Upload & USB-MSC OTA Deploy (`scripts/upload_fw.sh`, `scripts/deploy_ota.sh`, `.vscode/tasks.json`):** Uploads via USB-Serial (`logs/upload/latest.log`, optional `--monitor` -> `logs/monitor/latest.log`) or stages `firmware.bin <= 4 MB` onto the `ffat` USB MSC drive (`logs/deploy_ota/latest.log`), preserving `nvs`.
-   47: - **Layer 2 — Zero-Hardware Build & Static Gate (`scripts/verify_build.sh`):** Verifies `VERSION.txt` sync, Python/Bash syntax, `pio run -e lilygo-t-display-s3`, `compile_commands.json`, and `cppcheck` on `src/`.
-   48: - **Layer 3 — Host-Native DSP & MIDI Unit Tests (`pio test -e native`, `test/test_native/test_main.cpp`):** Runs pitch LUT, battery curve, MIDI CC routing, ring-buffer wrap, and `NaN`/`Inf` safety checks natively on macOS.
-   49: - **Layer 4 — HIL USB-MIDI Soak & Core-Dump Decoder (`scripts/hil_soak_test.py`, `scripts/decode_coredump.sh`, `[env:lilygo-stress-test]`):** Drives automated USB-MIDI sweeps while asserting zero `audioUnderflows`/`phaseTears`/`>160k` DSP cycles and decodes `0xFF0000` panic core dumps.
-   50: - **Layer 5 — KiCad-to-Firmware Pin Verifier (`scripts/verify_kicad_pinmap.py`):** Cross-checks `olekopyto/audiofx` PCB nets and `HARDWARE_REF.md` against `BoardHAL.h`, `PowerManager.h`, and `include/tft_setup.h`.
+   40: | **`AGENTS.md`** | Universal root entrypoint for CLI/IDE coding and local LLM audit agents (links all tools to `AUDIT_RULES.md` and `HARDWARE_REF.md`). |
+   41: | **`CLAUDE.md`** | Project entrypoint for Claude Code CLI (`@`-imports `AGENTS.md`, `GEMINI.md`, `AUDIT_RULES.md`, `HARDWARE_REF.md`, and `notes/HW setup multiFX.md`). |
+   42: 
+   43: ---
+   44: 
+   45: ## Firmware Version & Automation Layers
+   46: - **Firmware Release Stamp (`VERSION.txt`):** Canonical SemVer string (`1.0.6`, injected as `-D FW_VERSION` at build time via `scripts/pio_version.py` and auto-bumped on commit via `.githooks/pre-commit` + `scripts/bump_version.py`).
+   47: - **Layer 1 — Build, Logged USB-Serial Upload & USB-MSC OTA Deploy (`scripts/upload_fw.sh`, `scripts/deploy_ota.sh`, `.vscode/tasks.json`):** Uploads via USB-Serial (`logs/upload/latest.log`, optional `--monitor` -> `logs/monitor/latest.log`) or stages `firmware.bin <= 4 MB` onto the `ffat` USB MSC drive (`logs/deploy_ota/latest.log`), preserving `nvs`.
+   48: - **Layer 2 — Zero-Hardware Build & Static Gate (`scripts/verify_build.sh`):** Verifies `VERSION.txt` sync, Python/Bash syntax, `pio run -e lilygo-t-display-s3`, `compile_commands.json`, and `cppcheck` on `src/`.
+   49: - **Layer 3 — Host-Native DSP & MIDI Unit Tests (`pio test -e native`, `test/test_native/test_main.cpp`):** Runs pitch LUT, battery curve, MIDI CC routing, ring-buffer wrap, and `NaN`/`Inf` safety checks natively on macOS.
+   50: - **Layer 4 — HIL USB-MIDI Soak & Core-Dump Decoder (`scripts/hil_soak_test.py`, `scripts/decode_coredump.sh`, `[env:lilygo-stress-test]`):** Drives automated USB-MIDI sweeps while asserting zero `audioUnderflows`/`phaseTears`/`>160k` DSP cycles and decodes `0xFF0000` panic core dumps.
+   51: - **Layer 5 — KiCad-to-Firmware Pin Verifier (`scripts/verify_kicad_pinmap.py`):** Cross-checks `olekopyto/audiofx` PCB nets and `HARDWARE_REF.md` against `BoardHAL.h`, `PowerManager.h`, and `include/tft_setup.h`.
 ```
 
-### `AUDIT_RULES.md` (14687 bytes, 80 lines)
+### `AGENTS.md` (2725 bytes, 22 lines)
+```markdown
+    1: # AGENTS.md — MultiFX ESP32-S3 Universal AI Agent & Audit Entrypoint
+    2: 
+    3: Single-source-of-truth project entrypoint for coding and audit agents (**Claude Code**, **Codex**, **Cursor**, **Aider**, **Gemini**, and local LLM runners such as `qwen3.5-9b-mlx`).
+    4: 
+    5: ## 1. Mandatory Ground-Truth References (Read Before Acting)
+    6: Do **not** duplicate or override hardware/concurrency rules elsewhere—always enforce these canonical files directly:
+    7: 1. **`AUDIT_RULES.md`** — Read-only QA constraints, `P0-Crash` / `P1-Freeze` / `P2-Risk` severities, False-Positive Registry (`FP-01` through `FP-08`), §6 Core/Task/Priority/Lock Matrix, §7 active vs. excluded file scope, and §8 Mode A -> Mode B disproof-first contract.
+    8: 2. **`HARDWARE_REF.md`** — Verified LilyGO T-Display-S3 (`ESP32-S3R8`) pin map, `GPIO 15` (`PWR_EN`) vs. `GPIO 38` (`TFT_BL`) power/backlight circuit, Mode 0 I2S routing, 16 MB flash partitions, and 64B/16B/8B alignment tiers.
+    9: 3. **`notes/HW setup multiFX.md`** — 4-layer `olekopyto/audiofx` carrier PCB analog front-end (`+5VA` rail, `J201` buffer, `PCM1808` ADC, `GY-PCM5102` DAC, `ADC1` vs. `ADC2` controls).
+   10: 4. **`GEMINI.md`** — 40-file Stage 1–5 audit map and stopping-gate protocol for online multi-stage chat audits.
+   11: 
+   12: ## 2. Active Target & Hard Boundaries
+   13: - **Target Hardware ONLY:** `[env:lilygo-t-display-s3]` (`-D TARGET_LILYGO`, `ESP32-S3R8`, `ENABLE_SERIAL_DEBUG == 0`).
+   14: - **Core Pinning Note (`FP-08`):** Precompiled Arduino-ESP32 `sdkconfig.h` pins **NimBLE Host & Controller to Core 0** alongside `AudioDSPTask` (Priority 20, `IRAM_ATTR`), overriding the `CONFIG_BT_*_PINNED_TO_CORE=1` build flags in `platformio.ini`. `loopTask`, `LUTUpdateTask`, `USB_MSC_Task`, and TinyUSB run on **Core 1**.
+   15: - **Out-of-Scope Files & States:** Ignore `lib/esp-dsp/**`, `src/hardware/BananaHardware.h`, `partitions.csv`, `TARGET_BANANA`, disabled `src/system/StressTester.h`, Knob/Editor mode (`isKnobEditMode`), Saving screens (`showSavingScreen`, `manualSaveRequested`), `#if 0` / `#if ENABLE_SERIAL_DEBUG` blocks, and non-firmware repo files listed in `AUDIT_RULES.md` §7.
+   16: 
+   17: ## 3. Build, Test & Citation Rules
+   18: - **Verify Changes:** `./scripts/verify_build.sh --quick --no-log` (docs/scripts/pinmap/native tests) or `./scripts/verify_build.sh` (full PlatformIO `lilygo-t-display-s3` build + `cppcheck`).
+   19: - **Version Sync:** Never manually break the `VERSION.txt` <-> `README.md` SemVer stamp (`scripts/bump_version.py --verify-sync`).
+   20: - **Audit Citations:**
+   21:   - Unnumbered repo reads (chat / IDE / CLI): cite exact **relative file path + class/function symbol + verbatim 3–8 line code quote**.
+   22:   - Numbered AST slices (`L0001:` local runners): cite exact **`file:Lstart-Lend` + verbatim code quote**.
+```
+
+### `AUDIT_RULES.md` (17230 bytes, 89 lines)
 ```markdown
     1: # MultiFX ESP32-S3 Firmware Audit Rules (Canonical Source of Truth)
     2: 
@@ -524,7 +551,7 @@ c996d09 bug_red
    40: 
    41: ---
    42: 
-   43: ## 5. Known Safe-Behavior & False-Positive Registry (FP-01 through FP-06)
+   43: ## 5. Known Safe-Behavior & False-Positive Registry (FP-01 through FP-08)
    44: 
    45: Do **NOT** flag any intentional behavior below as a bug unless you prove the specific failure mode in the right-hand column:
    46: 
@@ -535,85 +562,99 @@ c996d09 bug_red
    51: | **FP-03** | Real-Time Audio Loop & Core Pinning | **Core 0 Priority-20 Blocking Audio Task + Intentional DSP Parking:** `AudioDSPTask` is intentionally pinned to **Core 0 at Priority 20** (`SystemBootloader.h` `run()`) blocking on `i2s_channel_read`/`i2s_channel_write` (`50 ms` timeouts) and yielding (`vTaskDelay`) on error/idle branches, while `LUTUpdateTask`, `USB_MSC_Task`, and Arduino `loop()` run on **Core 1** (note: `sdkconfig.h` redefines `CONFIG_BT_*_PINNED_TO_CORE` to `0` on Core 0). Intentional DSP parking via `tryParkAudioTasks(500)` / `unparkAudioTasks(500)` (`dsp_is_paused`/`dsp_ack_parked`) during flash writes, sample-rate swaps, or `recoverDeadI2S()` is safe. | An error, mute, or startup branch inside `AudioDSPTask` skips blocking/delay calls and spins at 100% CPU starving `IDLE0` (`TWDT`, since TWDT watches both Core 0 and Core 1); parking fails to abort cleanly on timeout; or resume skips required I2S/state reset. |
    52: | **FP-04** | Lockless Scalar Parameters | **Single-Writer / Single-Reader Aligned 32-bit Scalars:** Independent `volatile` or `std::atomic` 32-bit scalars written on Core 1 and read per block on Core 0 on 32-bit Xtensa LX7 are acceptable lock-free audio practice (minor zipper noise is not a crash). | Non-atomic multi-field struct updates, unsynchronized pointer/buffer swaps across cores without acquire/release or park synchronization, or array indices modified by UI/ISR/MIDI and used unvalidated as buffer offsets on Core 0 (`LoadProhibited` / OOB write). |
    53: | **FP-05** | Boot PSRAM, Knob/Editor Mode, Saving Screens & `#if 0` | **Boot Allocations & Non-Live Editor/Save Flows:** Dynamic `malloc`/`ps_malloc`/`heap_caps_malloc` once during boot (`setup()`/`init()`), **Knob/Editor Mode** (`isKnobEditMode`, `showKnobModeScreen`, `ESP.restart()` in `InputManager.h`), **Saving Screens** (`showSavingScreen` and the parked `manualSaveRequested` NVS save sequence in `main.cpp` / `InputManager.h` / `DisplayManager.h`), disabled `StressTester.h`, and `#if 0` inside `processPedals()` are **intentional / out of live scope**. | Unchecked `nullptr` return from `ps_malloc`/`malloc`/`heap_caps_malloc` dereferenced later in live paths; or repeated heap allocation/deallocation (`new`, `delete`, `String` growth, `std::vector::push_back`) inside live audio loops, ISRs, or rapid MIDI CC handlers. |
-   54: | **FP-06** | Vendored `lib/esp-dsp` | **Espressif `lib/esp-dsp` Internals:** Assembly (`aes3`/`ae32`), pointer casts, and loop unrolling inside `lib/esp-dsp/` are official Espressif code and out of scope. | Firmware in `src/` passing unaligned buffers (missing **16-byte alignment** for ESP32-S3 SIMD `aes3` routines) or mismatched lengths into `dsps_*` / `dspi_*` calls (`LoadStoreAlignment` / OOB panic). |
-   55: 
-   56: ---
+   54: | **FP-06** | Vendored `lib/esp-dsp` & Alignment Tiers | **Espressif `lib/esp-dsp` Internals & Tiered Alignment:** Assembly (`aes3`/`ae32`), pointer casts, and loop unrolling inside `lib/esp-dsp/` are out of scope. Firmware intentionally uses **64-byte** alignment (`heap_caps_aligned_alloc(64, ...)`) for PSRAM/DMA/DSP buffers, **16-byte** alignment for static FreeRTOS task stacks/TCBs (`SystemBootloader.h`), and **>=8-byte** alignment for `aes3` SIMD inputs. | Firmware in `src/` passing `nullptr`, under-aligned buffers (`<16B` for task stacks/TCBs, `<8B` for `dsps_fft2r_fc32_aes3_`, `<4B` for `dsps_biquad_f32_aes3`, or unaligned DMA/PSRAM buffers), or mismatched element counts into `dsps_*` / `dspi_*` (`LoadStoreAlignment` / OOB panic). |
+   55: | **FP-07** | Fast-Math & NaN Guards | **`-ffast-math` Paired With `-fno-finite-math-only`:** `[env:lilygo-t-display-s3]` intentionally passes `-ffast-math` together with `-fno-finite-math-only` (and `-fsingle-precision-constant`), preserving `std::isfinite()` / `isnan()` checks in DSP code. | Removing `-fno-finite-math-only`, or introducing an unguarded division by zero / `NaN` / `Inf` feedback loop in DSP code that bypasses `isfinite()` clamping and latches audio output to silence or full-scale DC. |
+   56: | **FP-08** | NimBLE Core-Pinning Override | **`sdkconfig.h` Core 0 Override vs. `platformio.ini` Flags:** `platformio.ini` retains `-D CONFIG_BT_NIMBLE_PINNED_TO_CORE=1` and `-D CONFIG_BT_CTRL_PINNED_TO_CORE=1`, but precompiled Arduino-ESP32 `sdkconfig.h` pins both NimBLE Host and Controller to **Core 0** (see §6). Do **NOT** flag the macro mismatch alone as a bug. | A concrete Core 0 preemption hazard or lock-inversion/race between Core 0 NimBLE callbacks (`BluetoothManager.h`) and Core 0 `AudioDSPTask` (Priority 20) or shared Core 1 `loopTask` state. |
    57: 
-   58: ## 6. Execution Context, Task Priority & Lock Matrix (`TARGET_LILYGO`)
+   58: ---
    59: 
-   60: Use this cross-file concurrency map when auditing single-function slices (`TWDT` is reconfigured at `5000 ms` with `trigger_panic = true` watching both `IDLE0` and `IDLE1` in `SystemBootloader.h` `run()`, and `AudioDSPTask` subscribes via `esp_task_wdt_add(NULL)`):
+   60: ## 6. Execution Context, Task Priority & Lock Matrix (`TARGET_LILYGO`)
    61: 
-   62: | Context / Task | Core | Priority | Stack | Placement / Role | Preemption & Synchronization Contract |
-   63: | :--- | :---: | :---: | :---: | :--- | :--- |
-   64: | **`AudioDSPTask`** (`src/dsp/AudioTask.h` `AudioDSPTask`, `src/core/SystemBootloader.h` `run()`) | **0** | **20** | `DSP_TASK_STACK_BYTES` (`16384` bytes / `16 KB` static) | `IRAM_ATTR` real-time I2S DMA + DSP block loop | Blocks on `i2s_channel_read`/`write` (`50 ms` timeout); error/idle branches MUST yield (`vTaskDelay`) and feed TWDT (`esp_task_wdt_reset()`). Reads `dspActiveState` & `activePitchLUT` lock-free (`acquire`); parks via `tryParkAudioTasks(500)` / `unparkAudioTasks(500)`. **Never** acquires `MidiRouter::paramMux`. |
-   65: | **`USB_MSC_Task`** (`src/hardware/USBMscManager.h` `init()`, `usbMscWorkerTask()`) | **1** | **2** | `4096 B` | Background TinyUSB FATFS (`ffat`) sector flush & resume worker | Entered at boot only after `300 ms` hold with both `BOOT_SENSE_PIN` (`GPIO 0`) and `BLE_TOGGLE_PIN` (`GPIO 14`) `LOW`. Calls `ensureDSPPaused()` (`tryParkAudioTasks(500)` + `I2SManager::disableAndDestroyChannels()`) before `esp_partition_erase_range`/`write`, then resumes via `I2SManager::bringUpWithRetry()` + `unparkAudioTasks(500)`. |
-   66: | **NimBLE Host & Controller** (`src/hardware/BluetoothManager.h`, `platformio.ini`) | **0** (`sdkconfig.h` override) | ESP-IDF BT (>1) | `sdkconfig.h` host stack | Dual-role BLE MIDI client/server (`max 3` conns) | `sdkconfig.h` defines `CONFIG_BT_NIMBLE_PINNED_TO_CORE=0` and `CONFIG_BT_CTRL_PINNED_TO_CORE=0`. Callbacks (`onConnect`, `onDisconnect`, `pedalNotifyCallback`, `onResult`, `onWrite`) enqueue MIDI (`xQueueSend(..., 0)`) or guard state with `isConnectingClient` / `connectingIsPedal` and `bleClientCharMutex`. |
-   67: | **TinyUSB & `Control_Surface`** (`src/hardware/USBMscManager.h`, `platformio.ini`) | **1 / USB** | Driver (>1) | ESP-IDF TinyUSB | Native USB CDC/MIDI/MSC callbacks & `CS_USE_FREERTOS_THREAD` | `MSC` `read_cb`/`write_cb`/`start_stop_cb` run outside `loopTask` (`write_cb` can trigger `flush_cb()` on 4 KB sector rollover); `dspNeedsCommit` is `std::atomic<bool>` consumed via `exchange(false)` with lock-guarded `commitDSPState()`. |
-   68: | **`loopTask`** (`setup()`/`loop()`, `src/core/main.cpp`, `platformio.ini`) | **1** | **1** | `16384 B` | UI (`TFT_eSPI`), ADC polling, BLE state machine, NVS, deferred actions | **Sole owner of 8-bit parallel `TFT_eSPI` / `DisplayManager` (`320x170` sprites).** Runs `BoardHAL::fetchADC()` (`adcLock` `std::atomic_flag`), `commitDSPState()`, `recoverDeadI2S()`, `SettingsManager` NVS saves, `executeModeSwitch()`/`executeSampleRateCycle()`, and `goToLightSleep()`. |
-   69: | **`LUTUpdateTask`** (`src/dsp/LUTTask.h` `LUTUpdateTask`, `src/core/SystemBootloader.h` `run()`) | **1** | **1** | `LUT_TASK_STACK_BYTES` (`6144` bytes / `6 KB` static) | `IRAM_ATTR` async `16384`-float PSRAM pitch LUT builder (`15 ms` loop) | Locks `MidiRouter::paramMux` to copy `effectMemory[10]`, writes inactive `pitchLutBufferA`/`B`, issues release fence + atomic `activePitchLUT` swap and `pitchShiftFactor` update under `paramMux`, and parks via `dsp_is_paused` -> `lut_ack_parked`. |
-   70: 
-   71: ### Lock & Barrier Invariants
-   72: - **`MidiRouter::paramMux` (`portMUX_TYPE` via `CriticalSectionGuard`, `src/core/SpinlockGuard.h`, `src/control/MidiRouter.h`):** Protects `effectMemory[10]`, `fxParams[10][5]`, and atomic `pitchShiftFactor` / `activePitchLUT` handoffs. **Forbidden inside `CriticalSectionGuard`:** `vTaskDelay`, `Serial`/`Serial0`, `TFT_eSPI`, `I2S`, `Preferences`/NVS/Flash writes, NimBLE TX, or heap allocation (`malloc`/`free`/`String`).
-   73: - **`dspStates[2]` Double-Buffer (`src/core/SystemActions.h` `commitDSPState()`, `src/core/main.cpp` `loop()`):** Core 1 consumes `dspNeedsCommit.exchange(false)`, checks `dspAckCommit` inside `paramMux`, writes `&dspStates[dspWriteIndex]`, and publishes `dspActiveState` (`memory_order_release`); Core 0 reads `dspActiveState` (`memory_order_acquire`) without locking.
-   74: - **Flash-Write DSP/LUT Park Barrier (`tryParkAudioTasks(500)` / `unparkAudioTasks(500)`):** Mandatory before raw SPI Flash erase/write (`ffat` MSC, `<Update.h>` OTA) or I2S channel teardown/reconfiguration via `I2SManager::bringUpWithRetry()`, aborting cleanly if parking times out so XIP cache disabling or channel teardown never faults active tasks.
-   75: 
-   76: ---
+   62: Use this cross-file concurrency map when auditing single-function slices (`TWDT` is reconfigured at `5000 ms` with `trigger_panic = true` watching both `IDLE0` and `IDLE1` in `SystemBootloader.h` `run()`, and `AudioDSPTask` subscribes via `esp_task_wdt_add(NULL)`):
+   63: 
+   64: | Context / Task | Core | Priority | Stack | Placement / Role | Preemption & Synchronization Contract |
+   65: | :--- | :---: | :---: | :---: | :--- | :--- |
+   66: | **`AudioDSPTask`** (`src/dsp/AudioTask.h` `AudioDSPTask`, `src/core/SystemBootloader.h` `run()`) | **0** | **20** | `DSP_TASK_STACK_BYTES` (`16384` bytes / `16 KB` static) | `IRAM_ATTR` real-time I2S DMA + DSP block loop | Blocks on `i2s_channel_read`/`write` (`50 ms` timeout); error/idle branches MUST yield (`vTaskDelay`) and feed TWDT (`esp_task_wdt_reset()`). Reads `dspActiveState` & `activePitchLUT` lock-free (`acquire`); parks via `tryParkAudioTasks(500)` / `unparkAudioTasks(500)`. **Never** acquires `MidiRouter::paramMux`. |
+   67: | **`USB_MSC_Task`** (`src/hardware/USBMscManager.h` `init()`, `usbMscWorkerTask()`) | **1** | **2** | `4096 B` | Background TinyUSB FATFS (`ffat`) sector flush & resume worker | Entered at boot only after `300 ms` hold with both `BOOT_SENSE_PIN` (`GPIO 0`) and `BLE_TOGGLE_PIN` (`GPIO 14`) `LOW`. Calls `ensureDSPPaused()` (`tryParkAudioTasks(500)` + `I2SManager::disableAndDestroyChannels()`) before `esp_partition_erase_range`/`write`, then resumes via `I2SManager::bringUpWithRetry()` + `unparkAudioTasks(500)`. |
+   68: | **NimBLE Host & Controller** (`src/hardware/BluetoothManager.h`, `platformio.ini`) | **0** (`sdkconfig.h` override) | ESP-IDF BT (>1) | `sdkconfig.h` host stack | Dual-role BLE MIDI client/server (`max 3` conns) | `sdkconfig.h` defines `CONFIG_BT_NIMBLE_PINNED_TO_CORE=0` and `CONFIG_BT_CTRL_PINNED_TO_CORE=0`. Callbacks (`onConnect`, `onDisconnect`, `pedalNotifyCallback`, `onResult`, `onWrite`) enqueue MIDI (`xQueueSend(..., 0)`) or guard state with `isConnectingClient` / `connectingIsPedal` and `bleClientCharMutex`. |
+   69: | **TinyUSB & `Control_Surface`** (`src/hardware/USBMscManager.h`, `platformio.ini`) | **1 / USB** | Driver (>1) | ESP-IDF TinyUSB | Native USB CDC/MIDI/MSC callbacks & `CS_USE_FREERTOS_THREAD` | `MSC` `read_cb`/`write_cb`/`start_stop_cb` run outside `loopTask` (`write_cb` can trigger `flush_cb()` on 4 KB sector rollover); `dspNeedsCommit` is `std::atomic<bool>` consumed via `exchange(false)` with lock-guarded `commitDSPState()`. |
+   70: | **`loopTask`** (`setup()`/`loop()`, `src/core/main.cpp`, `platformio.ini`) | **1** | **1** | `16384 B` | UI (`TFT_eSPI`), ADC polling, BLE state machine, NVS, deferred actions | **Sole owner of 8-bit parallel `TFT_eSPI` / `DisplayManager` (`320x170` sprites).** Runs `BoardHAL::fetchADC()` (`adcLock` `std::atomic_flag`), `commitDSPState()`, `recoverDeadI2S()`, `SettingsManager` NVS saves, `executeModeSwitch()`/`executeSampleRateCycle()`, and `goToLightSleep()`. |
+   71: | **`LUTUpdateTask`** (`src/dsp/LUTTask.h` `LUTUpdateTask`, `src/core/SystemBootloader.h` `run()`) | **1** | **1** | `LUT_TASK_STACK_BYTES` (`6144` bytes / `6 KB` static) | `IRAM_ATTR` async `16384`-float PSRAM pitch LUT builder (`15 ms` loop) | Locks `MidiRouter::paramMux` to copy `effectMemory[10]`, writes inactive `pitchLutBufferA`/`B`, issues release fence + atomic `activePitchLUT` swap and `pitchShiftFactor` update under `paramMux`, and parks via `dsp_is_paused` -> `lut_ack_parked`. |
+   72: 
+   73: ### Lock & Barrier Invariants
+   74: - **`MidiRouter::paramMux` (`portMUX_TYPE` via `CriticalSectionGuard`, `src/core/SpinlockGuard.h`, `src/control/MidiRouter.h`):** Protects `effectMemory[10]`, `fxParams[10][5]`, and atomic `pitchShiftFactor` / `activePitchLUT` handoffs. **Forbidden inside `CriticalSectionGuard`:** `vTaskDelay`, `Serial`/`Serial0`, `TFT_eSPI`, `I2S`, `Preferences`/NVS/Flash writes, NimBLE TX, or heap allocation (`malloc`/`free`/`String`).
+   75: - **`dspStates[2]` Double-Buffer (`src/core/SystemActions.h` `commitDSPState()`, `src/core/main.cpp` `loop()`):** Core 1 consumes `dspNeedsCommit.exchange(false)`, checks `dspAckCommit` inside `paramMux`, writes `&dspStates[dspWriteIndex]`, and publishes `dspActiveState` (`memory_order_release`); Core 0 reads `dspActiveState` (`memory_order_acquire`) without locking.
+   76: - **Flash-Write DSP/LUT Park Barrier (`tryParkAudioTasks(500)` / `unparkAudioTasks(500)`):** Mandatory before raw SPI Flash erase/write (`ffat` MSC, `<Update.h>` OTA) or I2S channel teardown/reconfiguration via `I2SManager::bringUpWithRetry()`, aborting cleanly if parking times out so XIP cache disabling or channel teardown never faults active tasks.
    77: 
-   78: ## 7. Active `TARGET_LILYGO` File Scope vs. Ignored Archive Paths
-   79: - **In-Scope Active Live Firmware (`40` files):** `platformio.ini` (`[env:lilygo-t-display-s3]`), `partitions_16MB.csv`, `include/tft_setup.h` (defines 8-bit parallel ST7789 pins and `TFT_BL 38` for `DisplayManager.h`), and the `37` live `src/**` headers/sources (excluding `src/hardware/BananaHardware.h` and disabled `src/system/StressTester.h`).
-   80: - **Out-of-Scope Archive Paths (Ignore Completely):** `lib/esp-dsp/**` (410 vendored Espressif files), `src/hardware/BananaHardware.h`, `partitions.csv` (8 MB Banana Pi table), `src/system/StressTester.h` (`ENABLE_STRESS_TESTER` off), and `Whammy_S3_MultiFX_User_Manual.pdf`.
+   78: ---
+   79: 
+   80: ## 7. Active `TARGET_LILYGO` File Scope vs. Ignored Archive Paths
+   81: - **In-Scope Active Live Firmware (`40` files):** `platformio.ini` (`[env:lilygo-t-display-s3]`), `partitions_16MB.csv`, `include/tft_setup.h` (defines 8-bit parallel ST7789 pins and `TFT_BL 38` for `DisplayManager.h`), and the `37` live `src/**` headers/sources (excluding `src/hardware/BananaHardware.h` and disabled `src/system/StressTester.h`).
+   82: - **Out-of-Scope Archive Paths (Ignore Completely):** `lib/esp-dsp/**` (410 vendored Espressif files), `src/hardware/BananaHardware.h`, `partitions.csv` (8 MB Banana Pi table), `src/system/StressTester.h` (`ENABLE_STRESS_TESTER` off), `Whammy_S3_MultiFX_User_Manual.pdf`, `VERSION.txt`, `CHANGELOG.md`, `scripts/**`, `test/**`, `.githooks/**`, `.vscode/**`, `include/README`, and `lib/README`.
+   83: 
+   84: ---
+   85: 
+   86: ## 8. Local Mode A -> Mode B Handoff & Disproof-First Contract
+   87: - **Mode A (Static Triage) Gate:** Report only concrete live-rig candidates (`P0-Crash`, `P1-Freeze`, `P2-Risk`) with an exact `file:Lstart-Lend` citation and verbatim 3-8 line code quote. Tag every finding as `CONFIRMED` or `UNVERIFIED — NEEDS CROSS-FILE CHECK`, drop style nits or speculative risks, and cap output to the highest-signal candidates per slice.
+   88: - **Mode B (Adversarial Audit) Disproof-First Rule:** Treat every Mode A seed as guilty of being a false positive until proven otherwise. First attempt to falsify each seed against `FP-01` through `FP-08`, the §6 Core/Task/Lock Matrix, and `HARDWARE_REF.md`. Promote a finding to the final report ONLY if a concrete `TARGET_LILYGO` live-rig trigger path survives disproof with a verified verbatim quote.
+   89: - **Zero-Hallucination Quote Rule:** Any finding whose quoted snippet does not appear verbatim in the cited file is invalid and MUST be dropped before Stage 5 / final reporting.
 ```
 
-### `CHANGELOG.md` (1599 bytes, 26 lines)
+### `CHANGELOG.md` (1917 bytes, 30 lines)
 ```markdown
     1: # MultiFX Firmware — Changelog
     2: 
-    3: ## [1.0.5] — 2026-12-14
+    3: ## [1.0.6] — 2026-12-15
     4: ### Changed
-    5: - Automated pre-commit firmware bump covering `AI_SNAPSHOT.md`.
+    5: - Automated pre-commit firmware bump covering `AI_SNAPSHOT.md`, `scripts/__pycache__/bump_version.cpython-314.pyc`, `scripts/__pycache__/hil_soak_test.cpython-314.pyc`, `scripts/__pycache__/pio_version.cpython-314.pyc`, `scripts/__pycache__/verify_kicad_pinmap.cpython-314.pyc`.
     6: 
-    7: ## [1.0.4] — 2026-12-14
+    7: ## [1.0.5] — 2026-12-14
     8: ### Changed
-    9: - Automated pre-commit firmware bump covering `.gitignore`, `build.log`.
+    9: - Automated pre-commit firmware bump covering `AI_SNAPSHOT.md`.
    10: 
-   11: ## [1.0.3] — 2026-12-13
+   11: ## [1.0.4] — 2026-12-14
    12: ### Changed
-   13: - Automated pre-commit firmware bump covering `AUDIT_RULES.md`, `HARDWARE_REF.md`, `build.log`, `src/core/SystemActions.h`, `src/core/SystemBootloader.h`, `src/core/SystemState.cpp` (+7 more).
+   13: - Automated pre-commit firmware bump covering `.gitignore`, `build.log`.
    14: 
-   15: ## [1.0.2] — 2026-12-13
+   15: ## [1.0.3] — 2026-12-13
    16: ### Changed
-   17: - Automated pre-commit firmware bump covering `build.log`, `src/control/MidiHandler.h`, `src/control/MidiRouter.h`, `src/core/SystemActions.h`, `src/core/SystemBootloader.h`, `src/core/SystemState.cpp` (+11 more).
+   17: - Automated pre-commit firmware bump covering `AUDIT_RULES.md`, `HARDWARE_REF.md`, `build.log`, `src/core/SystemActions.h`, `src/core/SystemBootloader.h`, `src/core/SystemState.cpp` (+7 more).
    18: 
-   19: ## [1.0.1] — 2026-12-11
+   19: ## [1.0.2] — 2026-12-13
    20: ### Changed
-   21: - Automated pre-commit firmware bump covering `.gitignore`, `.vscode/tasks.json`, `logs/verify_build/verify_build_20261211_184624.log`, `platformio.ini`, `scripts/__pycache__/bump_version.cpython-314.pyc`, `scripts/__pycache__/hil_soak_test.cpython-314.pyc` (+25 more).
+   21: - Automated pre-commit firmware bump covering `build.log`, `src/control/MidiHandler.h`, `src/control/MidiRouter.h`, `src/core/SystemActions.h`, `src/core/SystemBootloader.h`, `src/core/SystemState.cpp` (+11 more).
    22: 
-   23: ## [1.0.0] — 2026-12-11
-   24: ### Added
-   25: - Canonical `VERSION.txt` release tracking (`-D FW_VERSION` via `scripts/pio_version.py`) and `.githooks/pre-commit` auto-versioning.
-   26: - Five-layer automation suite: USB-MSC OTA deployment (`scripts/deploy_ota.sh`), zero-hardware build/static gate (`scripts/verify_build.sh`), host-native C++ DSP/MIDI unit tests (`test/test_native/test_main.cpp`), HIL USB-MIDI soak & core-dump decoder (`scripts/hil_soak_test.py`, `scripts/decode_coredump.sh`), and KiCad-to-firmware pinout verifier (`scripts/verify_kicad_pinmap.py`).
+   23: ## [1.0.1] — 2026-12-11
+   24: ### Changed
+   25: - Automated pre-commit firmware bump covering `.gitignore`, `.vscode/tasks.json`, `logs/verify_build/verify_build_20261211_184624.log`, `platformio.ini`, `scripts/__pycache__/bump_version.cpython-314.pyc`, `scripts/__pycache__/hil_soak_test.cpython-314.pyc` (+25 more).
+   26: 
+   27: ## [1.0.0] — 2026-12-11
+   28: ### Added
+   29: - Canonical `VERSION.txt` release tracking (`-D FW_VERSION` via `scripts/pio_version.py`) and `.githooks/pre-commit` auto-versioning.
+   30: - Five-layer automation suite: USB-MSC OTA deployment (`scripts/deploy_ota.sh`), zero-hardware build/static gate (`scripts/verify_build.sh`), host-native C++ DSP/MIDI unit tests (`test/test_native/test_main.cpp`), HIL USB-MIDI soak & core-dump decoder (`scripts/hil_soak_test.py`, `scripts/decode_coredump.sh`), and KiCad-to-firmware pinout verifier (`scripts/verify_kicad_pinmap.py`).
 ```
 
-### `CLAUDE.md` (1403 bytes, 15 lines)
+### `CLAUDE.md` (1198 bytes, 16 lines)
 ```markdown
-    1: # MultiFX (ESP32-S3 / PlatformIO) — AI Auditor & Coding Agent Guide
+    1: # MultiFX (ESP32-S3 / PlatformIO) — Claude Code Agent Guide
     2: 
-    3: ## Active Build Target & Scope
-    4: - **Primary Hardware:** LilyGO T-Display-S3 (`[env:lilygo-t-display-s3]`, `-D TARGET_LILYGO`, 16 MB QIO Flash `partitions_16MB.csv`, 8 MB Octal PSRAM, `include/tft_setup.h`) on the 4-layer `olekopyto/audiofx` carrier PCB (`PCM1808` ADC + `GY-PCM5102` DAC).
-    5: - **Ignored Files:** `[env:bpi-leaf-s3]`, `TARGET_BANANA`, `src/hardware/BananaHardware.h`, `partitions.csv`, disabled `src/system/StressTester.h`, `scripts/**`, `test/**`, and third-party `lib/esp-dsp/**` internals (`FP-06`).
-    6: - **Firmware Version & Automation:** Canonical version lives in `VERSION.txt` (injected as `-D FW_VERSION` via `scripts/pio_version.py`; auto-bumped on commit via `scripts/bump_version.py` + `.githooks/pre-commit`; verified via `./scripts/verify_build.sh`).
-    7: - **Ignored Non-Live States:** Knob/Editor mode (`isKnobEditMode`, `showKnobModeScreen`, `ESP.restart()`), Saving screens (`showSavingScreen`, `manualSaveRequested`), cosmetic UI, and `#if 0` / `#if ENABLE_SERIAL_DEBUG` (`0`) blocks.
-    8: - **Audit Mode:** Strictly read-only during QA audits; cite exact relative file path + symbol + verbatim 3–8 line code quote.
-    9: 
-   10: ## Canonical Firmware Audit Rules & Hardware Reference
-   11: Always load and enforce these project references before auditing or reviewing firmware changes:
-   12: 
+    3: ## Workflow & Verification (Claude Code / CLI)
+    4: - **Active Build Target:** LilyGO T-Display-S3 (`[env:lilygo-t-display-s3]`, `-D TARGET_LILYGO`, 16 MB QIO Flash `partitions_16MB.csv`, 8 MB Octal PSRAM, `include/tft_setup.h`) on the 4-layer `olekopyto/audiofx` carrier PCB (`PCM1808` ADC + `GY-PCM5102` DAC).
+    5: - **Build & Static Gate:** Run `./scripts/verify_build.sh` (or `./scripts/verify_build.sh --quick --no-log` for doc/script changes) and `pio run -e lilygo-t-display-s3` before committing.
+    6: - **Firmware Version Automation:** Canonical version lives in `VERSION.txt` (injected as `-D FW_VERSION` via `scripts/pio_version.py`; auto-bumped on commit via `scripts/bump_version.py` + `.githooks/pre-commit`).
+    7: - **Audit Mode:** Strictly read-only during QA audits. Enforce `FP-01` through `FP-08`, §6 Core/Lock Matrix (including Core 0 NimBLE override), §7 exclusions, and §8 disproof-first verification from `AUDIT_RULES.md`.
+    8: 
+    9: ## Canonical Ground-Truth Imports
+   10: Always load and enforce these project references before auditing or modifying firmware:
+   11: 
+   12: @AGENTS.md
    13: @GEMINI.md
    14: @AUDIT_RULES.md
    15: @HARDWARE_REF.md
+   16: @notes/HW setup multiFX.md
 ```
 
-### `GEMINI.md` (5598 bytes, 51 lines)
+### `GEMINI.md` (5715 bytes, 51 lines)
 ```markdown
     1: # GEMINI.md — MultiFX ESP32-S3 Online Audit & Project Guide
     2: 
@@ -621,7 +662,7 @@ c996d09 bug_red
     4: 
     5: ## 1. Mandatory Ground-Truth Files (Read First)
     6: Before answering any audit prompt (Stages 1 through 5) or reviewing firmware behavior, read and enforce:
-    7: 1. **`AUDIT_RULES.md`** — Canonical read-only audit constraints, severity definitions (`P0-Crash`, `P1-Freeze`, `P2-Risk`), False-Positive Registry (`FP-01` through `FP-06`), and §6 Core/Task/Priority/Lock Matrix.
+    7: 1. **`AUDIT_RULES.md`** — Canonical read-only audit constraints, severity definitions (`P0-Crash`, `P1-Freeze`, `P2-Risk`), False-Positive Registry (`FP-01` through `FP-08`), §6 Core/Task/Priority/Lock Matrix, and §8 Mode A -> Mode B handoff contract.
     8: 2. **`HARDWARE_REF.md`** — Verified `LilyGO T-Display-S3` (`ESP32-S3R8`) schematic pin map, `GPIO 15` (`PWR_EN`) vs. `GPIO 38` (`TFT_BL`) power/backlight circuit, Mode 0 I2S routing, 16 MB flash partitions, and 64-byte alignment contract.
     9: 3. **`notes/HW setup multiFX.md`** — Passive 4-layer carrier PCB specification (`olekopyto/audiofx`: `+5VA` `CRE1S0505S3C` rail, self-biased `J201` input buffer, `PCM1808` I2S ADC, `GY-PCM5102` I2S DAC, and `ADC1` vs. `ADC2` control wiring).
    10: 
@@ -630,7 +671,7 @@ c996d09 bug_red
    13: ## 2. Strict Target Scope & Hard Exclusions
    14: - **Active Target Hardware ONLY:** Audit **exclusively** code compiled and executed for **`[env:lilygo-t-display-s3]`** (`-D TARGET_LILYGO`, `ESP32-S3R8`, 16 MB QIO Flash, 8 MB Octal PSRAM, `ENABLE_SERIAL_DEBUG == 0`).
    15: - **Files & Directories to IGNORE Completely (Out of Scope):**
-   16:   - `lib/esp-dsp/**` (410 vendored Espressif DSP source/test files — out of scope per `FP-06`; only verify that `src/` callers pass non-null, 16-byte-or-greater aligned buffers and valid element counts into `dsps_*` / `dspi_*`).
+   16:   - `lib/esp-dsp/**` (410 vendored Espressif DSP source/test files — out of scope per `FP-06`; only verify that `src/` callers pass non-null, properly aligned buffers—64-byte PSRAM/DMA/DSP, 16-byte static task stacks/TCBs, >=8-byte `aes3` SIMD inputs—and valid element counts into `dsps_*` / `dspi_*`).
    17:   - `src/hardware/BananaHardware.h`, `partitions.csv`, and all `#ifdef TARGET_BANANA` / `#if !defined(TARGET_LILYGO)` branches (`FP-02`).
    18:   - `src/system/StressTester.h` (compile-time disabled unless `ENABLE_STRESS_TESTER` is set) and inactive `#if 0` or `#if ENABLE_SERIAL_DEBUG` blocks (`ENABLE_SERIAL_DEBUG` is `0` in `src/hardware/BoardHAL.h`).
    19:   - `Whammy_S3_MultiFX_User_Manual.pdf`, `VERSION.txt`, `CHANGELOG.md`, `scripts/**`, `test/**`, `.githooks/**`, `.vscode/**`, `include/README`, and `lib/README`.
@@ -658,7 +699,7 @@ c996d09 bug_red
    41: - **Stage 4 — Peripherals, BLE/USB Callbacks, Flash XIP Cache & Power Rails (`9` `src/` files + `include/tft_setup.h`):**
    42:   - `include/tft_setup.h` (8-bit parallel ST7789 pin map & `TFT_BL 38`), `src/hardware/BoardHAL.h`, `src/hardware/PowerManager.h`, `src/hardware/BluetoothManager.h`, `src/hardware/USBMscManager.h`
    43:   - `src/system/DisplayManager.h`, `src/system/FirmwareManager.h`, `src/system/SettingsManager.h`, `src/system/TelemetryManager.h`, `src/system/SerialMonitor.h`
-   44: - **Stage 5 — Final Consolidated Live-Rig Audit Report:** Deduplicate Stage 1–4 findings, filter against `FP-01` through `FP-06` and non-live exclusions, sort strictly by `P0-Crash`, `P1-Freeze`, and `P2-Risk`, and issue a `GO` / `NO-GO` Live-Gig Readiness Verdict.
+   44: - **Stage 5 — Final Consolidated Live-Rig Audit Report:** Deduplicate Stage 1–4 findings, filter against `FP-01` through `FP-08` and non-live exclusions, sort strictly by `P0-Crash`, `P1-Freeze`, and `P2-Risk`, and issue a `GO` / `NO-GO` Live-Gig Readiness Verdict.
    45: 
    46: ---
    47: 
@@ -668,7 +709,7 @@ c996d09 bug_red
    51: 3. **Respect Multi-Stage Stopping Gates:** In multi-stage audits, analyze only the current stage's scope, do not generate the final consolidated report early, and end each stage response with the exact completion sentence requested by the user's prompt.
 ```
 
-### `HARDWARE_REF.md` (10309 bytes, 81 lines)
+### `HARDWARE_REF.md` (10490 bytes, 81 lines)
 ```markdown
     1: # MultiFX Hardware & Library Reference (LilyGO T-Display-S3)
     2: 
@@ -722,7 +763,7 @@ c996d09 bug_red
    50: | **19–20** | `ESP_USB_DM` (19), `ESP_USB_DP` (20) | `U5` USB-C | Native TinyUSB (`ARDUINO_USB_MODE=0`, CDC/MIDI/MSC) | Dedicated USB D-/D+. |
    51: | **21** | `ESP_TP_RESET` | `P1-6`, `CN1-26` | **I2S `DOUT`** (ESP32 -> PCM5102A DAC) | Free on non-touch LCD; **collides if Touch LCD variant is fitted**. |
    52: | **26–37** | Internal QIO Flash (`U3`) & Octal PSRAM | Internal | Unused | **Reserved — never touch.** |
-   53: | **38** | `ESP_LCD_BLK` -> `U4` (`AW9364DNR`) `EN` pin 2 | On-board | `TFT_BL` (`DisplayManager.h:190-197`) | True backlight enable on both USB and battery. |
+   53: | **38** | `ESP_LCD_BLK` -> `U4` (`AW9364DNR`) `EN` pin 2 | On-board | `TFT_BL` (`DisplayManager::begin()`, `include/tft_setup.h`) | True backlight enable on both USB and battery. |
    54: | **39–42, 45–48** | `ESP_LCD_D0..D3` (39–42), `D4..D7` (45–48) | `CN1` 11–18 | `TFT_eSPI` 8-bit parallel bus (`tft_setup.h`) | Matches schematic 100%. |
    55: | **43** | `U0TXD` | `P1-10`, `CNC-3` | **I2S `MCLK`** (`BoardHAL.h` `init()`/`getI2SConfig()`, `PowerManager.h` `getI2SConfig()`) | `BoardHAL::init()` calls `Serial0.end()`; any `Serial0` init/write conflicts with `MCLK` (keep `CNC` JST unplugged). |
    56: | **44** | `U0RXD` | `P1-9`, `CNC-4` | **I2S `BCLK`** (`BoardHAL.h` `init()`/`getI2SConfig()`, `PowerManager.h` `getI2SConfig()`) | Same UART0/`CNC` sharing as GPIO 43. |
@@ -747,9 +788,9 @@ c996d09 bug_red
    75:   - `app0` (`app/ota_0`, `0x10000`, `0x400000` / `4 MB`) & `app1` (`app/ota_1`, `0x410000`, `0x400000` / `4 MB`) — dual OTA firmware slots (`<Update.h>` in `FirmwareManager.h`).
    76:   - `ffat` (`data/fat`, `0x810000`, `0x7E0000` / `7.875 MB`, `2016` x `4096 B` sectors) — FATFS volume exposed via TinyUSB MSC (`USBMscManager.h`) and checked at boot for staged `.bin` OTA images.
    77:   - `coredump` (`data/coredump`, `0xFF0000`, `0x10000` / `64 KB`) — panic core-dump partition.
-   78: - **Cache-Line, DMA & ESP32-S3 SIMD Alignment (`platformio.ini:103-105`, `AudioBufferManager.h`, `SystemState.cpp`):**
+   78: - **Cache-Line, DMA & ESP32-S3 SIMD Alignment (`platformio.ini` `[env:lilygo-t-display-s3]`, `AudioBufferManager.h`, `SystemBootloader.h`, `SystemState.cpp`):**
    79:   - `CONFIG_ESP32S3_DATA_CACHE_LINE_64B=y` and `CONFIG_ESP32S3_INSTRUCTION_CACHE_LINE_64B=y` (`32 KB` I-cache) enforce **64-byte** cache lines on `ESP32-S3R8` Octal PSRAM/QIO Flash.
-   80:   - `lib/esp-dsp` `aes3` SIMD functions require aligned non-null pointers (8-byte alignment for `dsps_fft2r_fc32_aes3_`, 4-byte for `dsps_biquad_f32_aes3`; misalignment causes `LoadStoreAlignment` panic). Firmware allocates PSRAM buffers—including `sramPitchLow` and `sramPitchHigh` (`MALLOC_CAP_SPIRAM`)—plus internal DSP (`MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT`) and I2S DMA (`MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL`) buffers via `heap_caps_aligned_alloc(64, ...)`, and aligns static DMA/telemetry globals with `__attribute__((aligned(64)))`.
+   80:   - `lib/esp-dsp` `aes3` SIMD functions require aligned non-null pointers (8-byte alignment for `dsps_fft2r_fc32_aes3_`, 4-byte for `dsps_biquad_f32_aes3`; misalignment causes `LoadStoreAlignment` panic). Firmware enforces three intentional alignment tiers: **64-byte** (`heap_caps_aligned_alloc(64, ...)` and `__attribute__((aligned(64)))`) for PSRAM buffers (`sramPitchLow`, `sramPitchHigh`, `delayBuffer`, `pitchLutBufferA/B`), internal DSP buffers, I2S DMA buffers, and static DMA/telemetry globals; **16-byte** (`heap_caps_aligned_alloc(16, ...)`) for static FreeRTOS task stacks/TCBs in `SystemBootloader.h`; and **>=8-byte** minimum for `aes3` SIMD inputs.
    81:   - Raw SPI Flash erase/write (`ffat` MSC sectors, OTA `Update.write`) disables XIP cache across **both** cores; `AudioDSPTask` and `LUTUpdateTask` MUST be parked (`dsp_ack_parked && lut_ack_parked`) beforehand.
 ```
 
@@ -1341,37 +1382,5 @@ c996d09 bug_red
    21: #include "dsp_err_codes.h"
    22: 
    23: #endif // _DSP_ERR_H_
-```
-
-### `lib/esp-dsp/modules/common/include/dsp_err_codes.h` (1228 bytes, 28 lines)
-```cpp
-    1: // Copyright 2018-2022 Espressif Systems (Shanghai) PTE LTD
-    2: //
-    3: // Licensed under the Apache License, Version 2.0 (the "License");
-    4: // you may not use this file except in compliance with the License.
-    5: // You may obtain a copy of the License at
-    6: //
-    7: //     http://www.apache.org/licenses/LICENSE-2.0
-    8: //
-    9: // Unless required by applicable law or agreed to in writing, software
-   10: // distributed under the License is distributed on an "AS IS" BASIS,
-   11: // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-   12: // See the License for the specific language governing permissions and
-   13: // limitations under the License.
-   14: 
-   15: #ifndef _dsp_error_codes_H_
-   16: #define _dsp_error_codes_H_
-   17: 
-   18: #define DSP_OK                          0 // For internal use only. Please use ESP_OK instead
-   19: #define ESP_ERR_DSP_BASE                0x70000
-   20: #define ESP_ERR_DSP_INVALID_LENGTH      (ESP_ERR_DSP_BASE + 1)
-   21: #define ESP_ERR_DSP_INVALID_PARAM       (ESP_ERR_DSP_BASE + 2)
-   22: #define ESP_ERR_DSP_PARAM_OUTOFRANGE    (ESP_ERR_DSP_BASE + 3)
-   23: #define ESP_ERR_DSP_UNINITIALIZED       (ESP_ERR_DSP_BASE + 4)
-   24: #define ESP_ERR_DSP_REINITIALIZED       (ESP_ERR_DSP_BASE + 5)
-   25: #define ESP_ERR_DSP_ARRAY_NOT_ALIGNED   (ESP_ERR_DSP_BASE + 6)
-   26: 
-   27: 
-   28: #endif // _dsp_error_codes_H_
 ```
 

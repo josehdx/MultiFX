@@ -61,7 +61,8 @@ public:
                                  vTaskDelay(pdMS_TO_TICKS(1)); 
                              }
                              
-                            // CRITICAL FIX: Destroy channels BEFORE flash write to protect DMA memory mapping
+                            // CRITICAL FIX: Pause ADC DMA and destroy I2S channels BEFORE flash write
+                            pedals.pauseDma();
                             I2SManager::disableAndDestroyChannels();
                              
                             AppSettings cs; 
@@ -147,13 +148,6 @@ public:
     }
 
     static void processPedals() {
-        // ==============================================================================
-        // POLLING PAUSED: Physical PB 1-3 and PAR 1-5 processing is explicitly disabled.
-        // PB4 (CC 11) will continue working as it is driven natively by MidiHandler.h
-        // ==============================================================================
-        return; 
-
-#if 0
         // Continuous DMA drain + 200 Hz (5 ms) float DSP tick with MIDI_HYST_14BIT
         // and exact snap-to-0 / snap-to-8192 / snap-to-16383 already applied in PedalManager.
         if (!pedals.update(isVolumeMode, INVERT_PB3)) {
@@ -167,7 +161,11 @@ public:
         static int32_t lastSentA = 8192;
         static int32_t lastSentB = 8192;
         static int32_t lastSentC = 8192;
+        static uint32_t lastBleSendA = 0;
+        static uint32_t lastBleSendB = 0;
+        static uint32_t lastBleSendC = 0;
 
+        const uint32_t nowMs = static_cast<uint32_t>(millis());
         const int32_t valA = static_cast<int32_t>(currentPB1);
         const int32_t valB = static_cast<int32_t>(currentPB2);
         const int32_t valC = static_cast<int32_t>(currentPB3);
@@ -177,37 +175,45 @@ public:
             lastSentA = valA;
             activePedalSource = 1;
             lastActivePedal = static_cast<uint16_t>(valA);
-            lastActivityTime = millis();
+            lastActivityTime = nowMs;
 
             if (!asyncLutUpdateRequested.load(std::memory_order_acquire)) {
                 float* currentLUT = activePitchLUT.load(std::memory_order_acquire);
                 if (currentLUT) pitchShiftFactor.store(currentLUT[valA], std::memory_order_release);
             }
             Control_Surface.sendPitchBend(Channel_1, static_cast<uint16_t>(valA));
-            BluetoothManager::sendMidiToHost(0xE0, static_cast<uint8_t>(valA & 0x7F), static_cast<uint8_t>((valA >> 7) & 0x7F));
+            const bool isSnapA = (valA == 0 || valA == 8192 || valA == 16383);
+            if (isSnapA || static_cast<uint32_t>(nowMs - lastBleSendA) >= 10u) {
+                lastBleSendA = nowMs;
+                BluetoothManager::sendMidiToHost(0xE0, static_cast<uint8_t>(valA & 0x7F), static_cast<uint8_t>((valA >> 7) & 0x7F));
+            }
             pedals.updateLastMidiA();
         }
-        // PB2: 14-bit Pitch Bend on Channel 2 (no legacy delta gate; transmit on every clean 14-bit change)
-        else if (!pedals.isUnpluggedB() && valB != lastSentB) {
+        // PB2: 14-bit Pitch Bend on Channel 2 (independent if so simultaneous movements do not starve)
+        if (!pedals.isUnpluggedB() && valB != lastSentB) {
             lastSentB = valB;
             activePedalSource = 2;
             lastActivePedal = static_cast<uint16_t>(valB);
-            lastActivityTime = millis();
+            lastActivityTime = nowMs;
 
             if (!asyncLutUpdateRequested.load(std::memory_order_acquire)) {
                 float* currentLUT = activePitchLUT.load(std::memory_order_acquire);
                 if (currentLUT) pitchShiftFactor.store(currentLUT[valB], std::memory_order_release);
             }
             Control_Surface.sendPitchBend(Channel_2, static_cast<uint16_t>(valB));
-            BluetoothManager::sendMidiToHost(0xE1, static_cast<uint8_t>(valB & 0x7F), static_cast<uint8_t>((valB >> 7) & 0x7F));
+            const bool isSnapB = (valB == 0 || valB == 8192 || valB == 16383);
+            if (isSnapB || static_cast<uint32_t>(nowMs - lastBleSendB) >= 10u) {
+                lastBleSendB = nowMs;
+                BluetoothManager::sendMidiToHost(0xE1, static_cast<uint8_t>(valB & 0x7F), static_cast<uint8_t>((valB >> 7) & 0x7F));
+            }
             pedals.updateLastMidiB();
         }
-        // PB3: Physical Expression Treadle (Channel 3 output)
-        else if (!pedals.isUnpluggedC() && valC != lastSentC) {
+        // PB3: Physical Expression Treadle (Channel 3 output; independent if)
+        if (!pedals.isUnpluggedC() && valC != lastSentC) {
             lastSentC = valC;
             activePedalSource = 3;
             lastActivePedal = static_cast<uint16_t>(valC);
-            lastActivityTime = millis();
+            lastActivityTime = nowMs;
 
             uint8_t msb = static_cast<uint8_t>((valC >> 7) & 0x7F);
 
@@ -226,20 +232,29 @@ public:
                 }
                 // 14-bit Pitch Bend on Channel 3 (no legacy delta gate)
                 Control_Surface.sendPitchBend(Channel_3, static_cast<uint16_t>(valC));
-                BluetoothManager::sendMidiToHost(0xE2, static_cast<uint8_t>(valC & 0x7F), msb);
+                const bool isSnapC = (valC == 0 || valC == 8192 || valC == 16383);
+                if (isSnapC || static_cast<uint32_t>(nowMs - lastBleSendC) >= 10u) {
+                    lastBleSendC = nowMs;
+                    BluetoothManager::sendMidiToHost(0xE2, static_cast<uint8_t>(valC & 0x7F), msb);
+                }
             }
             pedals.updateLastMidiC();
         }
 
-        // PAR 1-5: 7-bit UI Knob Controllers (CC 24-28)
-        for (int i = 0; i < 5; i++) {
+        // PAR knobs: only PAR1 (i < 1) is active on TARGET_LILYGO; PAR1-5 on other targets
+#if defined(TARGET_LILYGO)
+        static constexpr int kActiveParCount = 1;
+#else
+        static constexpr int kActiveParCount = 5;
+#endif
+        for (int i = 0; i < kActiveParCount; i++) {
             int currentParVal = pedals.getCalPar(i);
             int deltaPar = abs(currentParVal - pedals.getLastMidiPar(i));
 
             // Standard 7-bit CC threshold (96-count 14-bit hysteresis already applied in PedalDspProcessor).
             if (deltaPar >= MIDI_HYST_7BIT_CC) {
                 pedals.updateLastMidiPar(i);
-                lastActivityTime = millis();
+                lastActivityTime = nowMs;
 
                 uint8_t ccCoarse = static_cast<uint8_t>(24 + i);
                 uint8_t val = static_cast<uint8_t>(currentParVal & 0x7F);
@@ -250,7 +265,7 @@ public:
                     CriticalSectionGuard lock(MidiRouter::paramMux);
                     MidiRouter::updateParameter(ccCoarse, val, currentMode, effectMemory, fxParams, lutNeedsUpdate, dspNeedsCommit, feedbackIntervalIdx);
                     settingsNeedSaving = true;
-                    lastParameterChangeTime = millis();
+                    lastParameterChangeTime = nowMs;
                 }
 
                 // Forward 7-bit CC via USB-MIDI
@@ -259,6 +274,5 @@ public:
                 BluetoothManager::sendMidiToHost(0xB0, ccCoarse, val);
             }
         }
-#endif
     }
 };

@@ -177,6 +177,7 @@ void loop() {
         vTaskDelay(pdMS_TO_TICKS(50)); // Allow time for the SPI bus to paint the TFT
 #endif
         if (tryParkAudioTasks(500)) {
+            pedals.pauseDma();
             I2SManager::disableAndDestroyChannels();
             
             AppSettings currentSettings;
@@ -202,6 +203,7 @@ void loop() {
                                sr,
                                &currentSettings,
                                sizeof(AppSettings));
+            pedals.resumeDma();
                                
             settingsNeedSaving = false;
             

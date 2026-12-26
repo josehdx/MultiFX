@@ -131,6 +131,14 @@ inline bool commitDSPState() {
 }
 
 inline void calibratePBs() {
+    if (pedals.isDmaActive()) {
+        // Keep the float centers already captured in pedals.begin(); just drain DMA once
+        // and sync initial PAR knob positions so boot frame 1 does not overwrite saved NVS CC 24.
+        pedals.pollDma();
+        pedals.syncInitialPars();
+        return;
+    }
+
     for(int i=0; i<50; i++) { 
         BoardHAL::fetchADC(multifx_adc_handle, isAdcPaused, latestPB1, latestPB2, latestPB3, latestPar1, latestBat); 
         vTaskDelay(pdMS_TO_TICKS(1)); 
@@ -141,6 +149,7 @@ inline void calibratePBs() {
         s1+=latestPB1; s2+=latestPB2; s3+=latestPB3; 
     } 
     pedals.setCenters(s1/250, s2/250, s3/250);
+    pedals.syncInitialPars();
 }
 
 // Non-blocking trigger

@@ -98,7 +98,7 @@ public:
             pb1  = static_cast<int>(lroundf(pedals.peekDmaRaw(1)));
             pb2  = static_cast<int>(lroundf(pedals.peekDmaRaw(2)));
             par1 = static_cast<int>(lroundf(pedals.peekDmaRaw(3)));
-            bat.store(static_cast<int>(lroundf(pedals.peekDmaRaw(4))), std::memory_order_relaxed);
+            bat.store(static_cast<int>(lroundf(pedals.readDmaRaw(4))), std::memory_order_relaxed);
             pb3  = static_cast<int>(lroundf(pedals.peekDmaRaw(10)));
             adcLock.clear(std::memory_order_release);
             return;

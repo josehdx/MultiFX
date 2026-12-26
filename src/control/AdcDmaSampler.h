@@ -76,7 +76,9 @@ public:
     dig_cfg.adc_pattern    = patterns;
     dig_cfg.sample_freq_hz = ADC_DMA_SAMPLE_FREQ_HZ;
     dig_cfg.conv_mode      = ADC_CONV_SINGLE_UNIT_1;
+#if ESP_IDF_VERSION_MAJOR < 6
     dig_cfg.format         = ADC_DIGI_OUTPUT_FORMAT_TYPE2;
+#endif
 
     if (adc_continuous_config(_handle, &dig_cfg) != ESP_OK) {
       adc_continuous_deinit(_handle);
@@ -101,7 +103,7 @@ public:
     for (size_t i = 0; i < count && _fallbackCount < 10; ++i) {
       int8_t ch = gpioToAdc1ChannelEsp32S3(gpios[i]);
       if (ch >= 0) {
-        adc1_config_channel_atten(static_cast<adc1_channel_t>(ch), ADC_ATTEN_DB_11);
+        adc1_config_channel_atten(static_cast<adc1_channel_t>(ch), ADC_ATTEN_DB_12);
         _fallbackGpios[_fallbackCount] = gpios[i];
         _fallbackChans[_fallbackCount] = static_cast<uint8_t>(ch);
         _fallbackCount++;
@@ -148,8 +150,8 @@ public:
     alignas(4) uint8_t buf[ADC_DMA_CONV_FRAME_BYTES];
     uint32_t ret_num = 0;
 
-    // Drain up to 8 frames per poll() to guarantee we never stall the main loop
-    for (int iter = 0; iter < 8; ++iter) {
+    // Drain up to 24 frames per poll() to guarantee we never stall the main loop
+    for (int iter = 0; iter < 24; ++iter) {
       esp_err_t err = adc_continuous_read(_handle, buf, sizeof(buf), &ret_num, 0);
       if (err == ESP_ERR_INVALID_STATE) {
         // Recover only if not explicitly paused by light sleep

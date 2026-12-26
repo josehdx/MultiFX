@@ -16,8 +16,8 @@
 // Example: 5 channels -> 60,000 Hz total = 12,000 Hz/channel = ~60 samples per 5 ms update.
 //          3 channels -> 60,000 Hz total = 20,000 Hz/channel = ~100 samples per 5 ms update.
 static constexpr uint32_t ADC_DMA_SAMPLE_FREQ_HZ      = 60000;
-static constexpr uint32_t ADC_DMA_CONV_FRAME_BYTES    = 256;
-static constexpr uint32_t ADC_DMA_POOL_BYTES          = 1024;
+static constexpr uint32_t ADC_DMA_CONV_FRAME_BYTES    = 240;
+static constexpr uint32_t ADC_DMA_POOL_BYTES          = 4800;
 
 // Update interval for PedalManager DSP loop (200 Hz = 5000 us)
 static constexpr uint32_t PEDAL_DSP_INTERVAL_US       = 5000;

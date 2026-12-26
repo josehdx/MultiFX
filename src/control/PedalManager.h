@@ -280,9 +280,9 @@ private:
 #endif
         _pb3.isBipolar = false;
         _pb3.hasUnplugPullup = false;
-        _pb3.rawMin = 0.0f;
+        _pb3.rawMin = 1000.0f;
         _pb3.rawCenter = 1992.0f;
-        _pb3.rawMax = 3985.0f;
+        _pb3.rawMax = 3000.0f;
         _pb3.centerDeadzoneRaw = PEDAL_CENTER_DEADZONE_F;
         _pb3.outerDeadzoneRaw = PEDAL_OUTER_DEADZONE_F;
         _pb3.stable14Bit = CENTER_MIDI_VAL;
@@ -353,6 +353,15 @@ private:
 
         if (_recoveryFrames > 0) {
             _recoveryFrames--;
+        } else if (!_unpluggedC) {
+            // Expanding-only min/max tracking for PB3 (NO leakTimer) so a linear expression
+            // pedal with partial mechanical travel still maps cleanly from 0 to 16383.
+            if (rawC > 100.0f && rawC < _pb3.rawMin) {
+                _pb3.rawMin = rawC;
+            }
+            if (rawC <= 4095.0f && rawC > _pb3.rawMax) {
+                _pb3.rawMax = rawC;
+            }
         }
 
         bool chA14 = false, chA7 = false;
@@ -486,6 +495,31 @@ public:
         (void)gpio;
         return 0.0f;
 #endif
+    }
+
+    float readDmaRaw(uint8_t gpio) {
+#if USE_ESP32S3_ADC_DMA
+        return _dmaSampler.readChannelFloat(gpio);
+#else
+        (void)gpio;
+        return 0.0f;
+#endif
+    }
+
+    // Drain current PAR knob positions and seed _calPar / _lastMidiPar without triggering
+    // a MIDI/NVS overwrite on boot frame 1.
+    void syncInitialPars() {
+        pollDma();
+        for (int i = 0; i < 5; ++i) {
+            if (_par[i].pin != 0) {
+                float raw = readPinFloat(_par[i].pin);
+                bool chP14 = false, chP7 = false;
+                PedalDspProcessor::updateChannel(_par[i], raw, chP14, chP7);
+                _calPar[i]      = _par[i].stable7Bit;
+                _lastMidiPar[i] = _par[i].stable7Bit;
+                _changedPar[i]  = false;
+            }
+        }
     }
 
     void pauseDma() {

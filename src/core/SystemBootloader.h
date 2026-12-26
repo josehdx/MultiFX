@@ -66,6 +66,10 @@ public:
 
         DBG_PRINTLN("[INIT 4/8] Setting up Analog Inputs...");
         analogReadResolution(12);
+#if defined(TARGET_LILYGO) && USE_ESP32S3_ADC_DMA
+        static const uint8_t kLilygoAdc1Pins[] = {1, 2, 3, 4, 10};
+        pedals.begin(kLilygoAdc1Pins, sizeof(kLilygoAdc1Pins) / sizeof(kLilygoAdc1Pins[0]), true);
+#endif
 
         DBG_PRINTLN("[INIT 5/8] Configuring Power Lock...");
         esp_pm_lock_create(ESP_PM_CPU_FREQ_MAX, 0, "DSP_Max_CPU", &dsp_cpu_lock);

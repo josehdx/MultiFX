@@ -154,73 +154,79 @@ public:
         return; 
 
 #if 0
-        pedals.process(latestPB1, latestPB2, latestPB3, latestPar1, latestPar2, latestPar3, latestPar4, latestPar5, isVolumeMode, INVERT_PB3);
-        
-        currentPB1 = pedals.getCalA(); 
-        currentPB2 = pedals.getCalB(); 
-        currentPB3 = pedals.getCalC(); 
-        
-        static int lastProcessedA = 8192;
-        static int lastProcessedB = 8192;
-        static int lastProcessedC = 8192;
-        
-        int deltaA = abs((int)currentPB1 - lastProcessedA);
-        int deltaB = abs((int)currentPB2 - lastProcessedB);
-        int deltaC = abs((int)currentPB3 - lastProcessedC);
+        // Continuous DMA drain + 200 Hz (5 ms) float DSP tick with MIDI_HYST_14BIT
+        // and exact snap-to-0 / snap-to-8192 / snap-to-16383 already applied in PedalManager.
+        if (!pedals.update(isVolumeMode, INVERT_PB3)) {
+            return;
+        }
 
-        // PB1: 14-bit Pitch Bend on Channel 1
-        if (!pedals.isUnpluggedA() && deltaA > 48) {
-            lastProcessedA = currentPB1;
+        currentPB1 = static_cast<uint16_t>(pedals.getCalA());
+        currentPB2 = static_cast<uint16_t>(pedals.getCalB());
+        currentPB3 = static_cast<uint16_t>(pedals.getCalC());
+
+        static int32_t lastSentA = 8192;
+        static int32_t lastSentB = 8192;
+        static int32_t lastSentC = 8192;
+
+        const int32_t valA = static_cast<int32_t>(currentPB1);
+        const int32_t valB = static_cast<int32_t>(currentPB2);
+        const int32_t valC = static_cast<int32_t>(currentPB3);
+
+        // PB1: 14-bit Pitch Bend on Channel 1 (no legacy delta gate; transmit on every clean 14-bit change)
+        if (!pedals.isUnpluggedA() && valA != lastSentA) {
+            lastSentA = valA;
             activePedalSource = 1;
-            lastActivePedal = currentPB1;
+            lastActivePedal = static_cast<uint16_t>(valA);
             lastActivityTime = millis();
-            
+
             if (!asyncLutUpdateRequested.load(std::memory_order_acquire)) {
                 float* currentLUT = activePitchLUT.load(std::memory_order_acquire);
-                if (currentLUT) pitchShiftFactor.store(currentLUT[currentPB1], std::memory_order_release);
+                if (currentLUT) pitchShiftFactor.store(currentLUT[valA], std::memory_order_release);
             }
-            Control_Surface.sendPitchBend(Channel_1, currentPB1);
-            BluetoothManager::sendMidiToHost(0xE0, currentPB1 & 0x7F, (currentPB1 >> 7) & 0x7F);
+            Control_Surface.sendPitchBend(Channel_1, static_cast<uint16_t>(valA));
+            BluetoothManager::sendMidiToHost(0xE0, static_cast<uint8_t>(valA & 0x7F), static_cast<uint8_t>((valA >> 7) & 0x7F));
             pedals.updateLastMidiA();
         }
-        // PB2: 14-bit Pitch Bend on Channel 2
-        else if (!pedals.isUnpluggedB() && deltaB > 48) {
-            lastProcessedB = currentPB2;
+        // PB2: 14-bit Pitch Bend on Channel 2 (no legacy delta gate; transmit on every clean 14-bit change)
+        else if (!pedals.isUnpluggedB() && valB != lastSentB) {
+            lastSentB = valB;
             activePedalSource = 2;
-            lastActivePedal = currentPB2;
+            lastActivePedal = static_cast<uint16_t>(valB);
             lastActivityTime = millis();
-            
+
             if (!asyncLutUpdateRequested.load(std::memory_order_acquire)) {
                 float* currentLUT = activePitchLUT.load(std::memory_order_acquire);
-                if (currentLUT) pitchShiftFactor.store(currentLUT[currentPB2], std::memory_order_release);
+                if (currentLUT) pitchShiftFactor.store(currentLUT[valB], std::memory_order_release);
             }
-            Control_Surface.sendPitchBend(Channel_2, currentPB2);
-            BluetoothManager::sendMidiToHost(0xE1, currentPB2 & 0x7F, (currentPB2 >> 7) & 0x7F);
+            Control_Surface.sendPitchBend(Channel_2, static_cast<uint16_t>(valB));
+            BluetoothManager::sendMidiToHost(0xE1, static_cast<uint8_t>(valB & 0x7F), static_cast<uint8_t>((valB >> 7) & 0x7F));
             pedals.updateLastMidiB();
         }
         // PB3: Physical Expression Treadle (Channel 3 output)
-        else if (!pedals.isUnpluggedC() && deltaC > 48) {
-            lastProcessedC = currentPB3;
+        else if (!pedals.isUnpluggedC() && valC != lastSentC) {
+            lastSentC = valC;
             activePedalSource = 3;
-            lastActivePedal = currentPB3;
+            lastActivePedal = static_cast<uint16_t>(valC);
             lastActivityTime = millis();
-            
-            uint8_t msb = (uint8_t)((currentPB3 >> 7) & 0x7F);
-            
+
+            uint8_t msb = static_cast<uint8_t>((valC >> 7) & 0x7F);
+
             if (isVolumeMode) {
-                volumePedalGain = (float)currentPB3 / 16383.0f;
+                volumePedalGain = static_cast<float>(valC) / 16383.0f;
                 dspNeedsCommit = true;
-                // 7-bit Volume: CC 19 on Channel 3
-                Control_Surface.sendControlChange({19, Channel_3}, msb);
-                BluetoothManager::sendMidiToHost(0xB2, 19, msb); // 0xB2 = Control Change on Channel 3
+                // 7-bit Volume: CC 19 on Channel 3 (hysteresis applied in PedalDspProcessor)
+                if (pedals.hasChangedC()) {
+                    Control_Surface.sendControlChange({19, Channel_3}, msb);
+                    BluetoothManager::sendMidiToHost(0xB2, 19, msb); // 0xB2 = Control Change on Channel 3
+                }
             } else {
                 if (!asyncLutUpdateRequested.load(std::memory_order_acquire)) {
                     float* currentLUT = activePitchLUT.load(std::memory_order_acquire);
-                    if (currentLUT) pitchShiftFactor.store(currentLUT[currentPB3], std::memory_order_release);
+                    if (currentLUT) pitchShiftFactor.store(currentLUT[valC], std::memory_order_release);
                 }
-                // 14-bit Pitch Bend on Channel 3
-                Control_Surface.sendPitchBend(Channel_3, currentPB3);
-                BluetoothManager::sendMidiToHost(0xE2, currentPB3 & 0x7F, (currentPB3 >> 7) & 0x7F);
+                // 14-bit Pitch Bend on Channel 3 (no legacy delta gate)
+                Control_Surface.sendPitchBend(Channel_3, static_cast<uint16_t>(valC));
+                BluetoothManager::sendMidiToHost(0xE2, static_cast<uint8_t>(valC & 0x7F), msb);
             }
             pedals.updateLastMidiC();
         }
@@ -229,21 +235,21 @@ public:
         for (int i = 0; i < 5; i++) {
             int currentParVal = pedals.getCalPar(i);
             int deltaPar = abs(currentParVal - pedals.getLastMidiPar(i));
-            
-            // Standard 7-bit threshold. The EMA inside PedalManager already prevents ADC noise jitter.
-            if (deltaPar >= 1) { 
+
+            // Standard 7-bit CC threshold (96-count 14-bit hysteresis already applied in PedalDspProcessor).
+            if (deltaPar >= MIDI_HYST_7BIT_CC) {
                 pedals.updateLastMidiPar(i);
                 lastActivityTime = millis();
-                
-                uint8_t ccCoarse = 24 + i;
-                uint8_t val = (uint8_t)(currentParVal & 0x7F);
-                
+
+                uint8_t ccCoarse = static_cast<uint8_t>(24 + i);
+                uint8_t val = static_cast<uint8_t>(currentParVal & 0x7F);
+
                 // Update internal DSP state
                 int currentMode = activeEffectMode.load(std::memory_order_acquire);
                 {
                     CriticalSectionGuard lock(MidiRouter::paramMux);
                     MidiRouter::updateParameter(ccCoarse, val, currentMode, effectMemory, fxParams, lutNeedsUpdate, dspNeedsCommit, feedbackIntervalIdx);
-                    settingsNeedSaving = true; 
+                    settingsNeedSaving = true;
                     lastParameterChangeTime = millis();
                 }
 

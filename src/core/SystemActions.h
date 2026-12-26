@@ -273,6 +273,7 @@ inline void goToLightSleep() {
     I2SManager::disableAndDestroyChannels();
     
     isAdcPaused = true;
+    pedals.pauseDma();
     if (multifx_adc_handle != NULL) {
         adc_continuous_stop(multifx_adc_handle);
     }
@@ -289,6 +290,7 @@ inline void goToLightSleep() {
     if (multifx_adc_handle != NULL) {
         adc_continuous_start(multifx_adc_handle);
     }
+    pedals.resumeDma();
     isAdcPaused = false;
     
     memset(delayBuffer, 0, MAX_BUFFER_SIZE * sizeof(int16_t)); 

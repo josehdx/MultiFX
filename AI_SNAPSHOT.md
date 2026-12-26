@@ -4,13 +4,14 @@
 
 - **Repository:** `MultiFX`
 - **Detected Stack:** `Arduino / PlatformIO` (`arduino`)
-- **Tracked/Text Files Scanned:** `467` files (1915.3 KB excluding build/cache/binary/secrets)
-- **Top File Types:** `.c` (172), `.h` (114), `.s` (92), `.cpp` (21), `(no ext)` (14), `.md` (13), `.py` (8), `.rst` (7)
+- **Tracked/Text Files Scanned:** `470` files (22638.5 KB excluding build/cache/binary/secrets)
+- **Top File Types:** `.c` (172), `.h` (116), `.s` (92), `.cpp` (21), `(no ext)` (14), `.md` (13), `.py` (8), `.rst` (7)
 
 ## Git Status, Recent Commits & Redacted Env
 ```
 
 -- git log -n 8 --oneline --
+a6d8f1e sync
 9b0f1cd sync
 ed9f6fe sync
 9dfe50c fw update
@@ -18,7 +19,6 @@ e024156 sync
 c996d09 bug_red
 68cfdee FW update
 01c78a3 automation
-208d90b hw list fixed
 ```
 
 ## Project File Tree (Filtered)
@@ -27,12 +27,13 @@ c996d09 bug_red
   .gitignore                                                        291 bytes
   AGENTS.md                                                        2725 bytes
   AUDIT_RULES.md                                                  17230 bytes
-  CHANGELOG.md                                                     1917 bytes
+  CHANGELOG.md                                                     2106 bytes
   CLAUDE.md                                                        1198 bytes
   GEMINI.md                                                        5715 bytes
   HARDWARE_REF.md                                                 10490 bytes
   README.md                                                        4922 bytes
   VERSION.txt                                                         6 bytes
+  compile_commands.json                                        21198759 bytes
   partitions.csv                                                    304 bytes
   partitions_16MB.csv                                               304 bytes
   platformio.ini                                                   3999 bytes
@@ -272,11 +273,10 @@ c996d09 bug_red
   lib/esp-dsp/modules/math/add/fixed/dsps_add_s16_aes3.S           3232 bytes
   lib/esp-dsp/modules/math/add/fixed/dsps_add_s16_ansi.c            717 bytes
   lib/esp-dsp/modules/math/add/fixed/dsps_add_s8_aes3.S            2962 bytes
-  lib/esp-dsp/modules/math/add/fixed/dsps_add_s8_ansi.c             707 bytes
-  ... (217 additional files omitted from tree)
+  ... (220 additional files omitted from tree)
 ```
 
-## Source & Config Snapshot (15/320 files, mode=sliced)
+## Source & Config Snapshot (15/323 files, mode=sliced)
 ### `platformio.ini` (3999 bytes, 145 lines)
 ```ini
     1: [platformio]
@@ -473,7 +473,7 @@ c996d09 bug_red
    43: ---
    44: 
    45: ## Firmware Version & Automation Layers
-   46: - **Firmware Release Stamp (`VERSION.txt`):** Canonical SemVer string (`1.0.6`, injected as `-D FW_VERSION` at build time via `scripts/pio_version.py` and auto-bumped on commit via `.githooks/pre-commit` + `scripts/bump_version.py`).
+   46: - **Firmware Release Stamp (`VERSION.txt`):** Canonical SemVer string (`1.0.7`, injected as `-D FW_VERSION` at build time via `scripts/pio_version.py` and auto-bumped on commit via `.githooks/pre-commit` + `scripts/bump_version.py`).
    47: - **Layer 1 — Build, Logged USB-Serial Upload & USB-MSC OTA Deploy (`scripts/upload_fw.sh`, `scripts/deploy_ota.sh`, `.vscode/tasks.json`):** Uploads via USB-Serial (`logs/upload/latest.log`, optional `--monitor` -> `logs/monitor/latest.log`) or stages `firmware.bin <= 4 MB` onto the `ffat` USB MSC drive (`logs/deploy_ota/latest.log`), preserving `nvs`.
    48: - **Layer 2 — Zero-Hardware Build & Static Gate (`scripts/verify_build.sh`):** Verifies `VERSION.txt` sync, Python/Bash syntax, `pio run -e lilygo-t-display-s3`, `compile_commands.json`, and `cppcheck` on `src/`.
    49: - **Layer 3 — Host-Native DSP & MIDI Unit Tests (`pio test -e native`, `test/test_native/test_main.cpp`):** Runs pitch LUT, battery curve, MIDI CC routing, ring-buffer wrap, and `NaN`/`Inf` safety checks natively on macOS.
@@ -600,38 +600,42 @@ c996d09 bug_red
    89: - **Zero-Hallucination Quote Rule:** Any finding whose quoted snippet does not appear verbatim in the cited file is invalid and MUST be dropped before Stage 5 / final reporting.
 ```
 
-### `CHANGELOG.md` (1917 bytes, 30 lines)
+### `CHANGELOG.md` (2106 bytes, 34 lines)
 ```markdown
     1: # MultiFX Firmware — Changelog
     2: 
-    3: ## [1.0.6] — 2026-12-15
+    3: ## [1.0.7] — 2026-12-17
     4: ### Changed
-    5: - Automated pre-commit firmware bump covering `AI_SNAPSHOT.md`, `scripts/__pycache__/bump_version.cpython-314.pyc`, `scripts/__pycache__/hil_soak_test.cpython-314.pyc`, `scripts/__pycache__/pio_version.cpython-314.pyc`, `scripts/__pycache__/verify_kicad_pinmap.cpython-314.pyc`.
+    5: - Automated pre-commit firmware bump covering `AGENTS.md`, `AI_SNAPSHOT.md`, `AUDIT_RULES.md`, `CLAUDE.md`, `GEMINI.md`, `HARDWARE_REF.md` (+4 more).
     6: 
-    7: ## [1.0.5] — 2026-12-14
+    7: ## [1.0.6] — 2026-12-15
     8: ### Changed
-    9: - Automated pre-commit firmware bump covering `AI_SNAPSHOT.md`.
+    9: - Automated pre-commit firmware bump covering `AI_SNAPSHOT.md`, `scripts/__pycache__/bump_version.cpython-314.pyc`, `scripts/__pycache__/hil_soak_test.cpython-314.pyc`, `scripts/__pycache__/pio_version.cpython-314.pyc`, `scripts/__pycache__/verify_kicad_pinmap.cpython-314.pyc`.
    10: 
-   11: ## [1.0.4] — 2026-12-14
+   11: ## [1.0.5] — 2026-12-14
    12: ### Changed
-   13: - Automated pre-commit firmware bump covering `.gitignore`, `build.log`.
+   13: - Automated pre-commit firmware bump covering `AI_SNAPSHOT.md`.
    14: 
-   15: ## [1.0.3] — 2026-12-13
+   15: ## [1.0.4] — 2026-12-14
    16: ### Changed
-   17: - Automated pre-commit firmware bump covering `AUDIT_RULES.md`, `HARDWARE_REF.md`, `build.log`, `src/core/SystemActions.h`, `src/core/SystemBootloader.h`, `src/core/SystemState.cpp` (+7 more).
+   17: - Automated pre-commit firmware bump covering `.gitignore`, `build.log`.
    18: 
-   19: ## [1.0.2] — 2026-12-13
+   19: ## [1.0.3] — 2026-12-13
    20: ### Changed
-   21: - Automated pre-commit firmware bump covering `build.log`, `src/control/MidiHandler.h`, `src/control/MidiRouter.h`, `src/core/SystemActions.h`, `src/core/SystemBootloader.h`, `src/core/SystemState.cpp` (+11 more).
+   21: - Automated pre-commit firmware bump covering `AUDIT_RULES.md`, `HARDWARE_REF.md`, `build.log`, `src/core/SystemActions.h`, `src/core/SystemBootloader.h`, `src/core/SystemState.cpp` (+7 more).
    22: 
-   23: ## [1.0.1] — 2026-12-11
+   23: ## [1.0.2] — 2026-12-13
    24: ### Changed
-   25: - Automated pre-commit firmware bump covering `.gitignore`, `.vscode/tasks.json`, `logs/verify_build/verify_build_20261211_184624.log`, `platformio.ini`, `scripts/__pycache__/bump_version.cpython-314.pyc`, `scripts/__pycache__/hil_soak_test.cpython-314.pyc` (+25 more).
+   25: - Automated pre-commit firmware bump covering `build.log`, `src/control/MidiHandler.h`, `src/control/MidiRouter.h`, `src/core/SystemActions.h`, `src/core/SystemBootloader.h`, `src/core/SystemState.cpp` (+11 more).
    26: 
-   27: ## [1.0.0] — 2026-12-11
-   28: ### Added
-   29: - Canonical `VERSION.txt` release tracking (`-D FW_VERSION` via `scripts/pio_version.py`) and `.githooks/pre-commit` auto-versioning.
-   30: - Five-layer automation suite: USB-MSC OTA deployment (`scripts/deploy_ota.sh`), zero-hardware build/static gate (`scripts/verify_build.sh`), host-native C++ DSP/MIDI unit tests (`test/test_native/test_main.cpp`), HIL USB-MIDI soak & core-dump decoder (`scripts/hil_soak_test.py`, `scripts/decode_coredump.sh`), and KiCad-to-firmware pinout verifier (`scripts/verify_kicad_pinmap.py`).
+   27: ## [1.0.1] — 2026-12-11
+   28: ### Changed
+   29: - Automated pre-commit firmware bump covering `.gitignore`, `.vscode/tasks.json`, `logs/verify_build/verify_build_20261211_184624.log`, `platformio.ini`, `scripts/__pycache__/bump_version.cpython-314.pyc`, `scripts/__pycache__/hil_soak_test.cpython-314.pyc` (+25 more).
+   30: 
+   31: ## [1.0.0] — 2026-12-11
+   32: ### Added
+   33: - Canonical `VERSION.txt` release tracking (`-D FW_VERSION` via `scripts/pio_version.py`) and `.githooks/pre-commit` auto-versioning.
+   34: - Five-layer automation suite: USB-MSC OTA deployment (`scripts/deploy_ota.sh`), zero-hardware build/static gate (`scripts/verify_build.sh`), host-native C++ DSP/MIDI unit tests (`test/test_native/test_main.cpp`), HIL USB-MIDI soak & core-dump decoder (`scripts/hil_soak_test.py`, `scripts/decode_coredump.sh`), and KiCad-to-firmware pinout verifier (`scripts/verify_kicad_pinmap.py`).
 ```
 
 ### `CLAUDE.md` (1198 bytes, 16 lines)
@@ -793,6 +797,8 @@ c996d09 bug_red
    80:   - `lib/esp-dsp` `aes3` SIMD functions require aligned non-null pointers (8-byte alignment for `dsps_fft2r_fc32_aes3_`, 4-byte for `dsps_biquad_f32_aes3`; misalignment causes `LoadStoreAlignment` panic). Firmware enforces three intentional alignment tiers: **64-byte** (`heap_caps_aligned_alloc(64, ...)` and `__attribute__((aligned(64)))`) for PSRAM buffers (`sramPitchLow`, `sramPitchHigh`, `delayBuffer`, `pitchLutBufferA/B`), internal DSP buffers, I2S DMA buffers, and static DMA/telemetry globals; **16-byte** (`heap_caps_aligned_alloc(16, ...)`) for static FreeRTOS task stacks/TCBs in `SystemBootloader.h`; and **>=8-byte** minimum for `aes3` SIMD inputs.
    81:   - Raw SPI Flash erase/write (`ffat` MSC sectors, OTA `Update.write`) disables XIP cache across **both** cores; `AudioDSPTask` and `LUTUpdateTask` MUST be parked (`dsp_ack_parked && lut_ack_parked`) beforehand.
 ```
+
+### `compile_commands.json` (21198759 bytes — skipped, exceeds `--max-kb` limit)
 
 ### `include/tft_setup.h` (642 bytes, 36 lines)
 ```cpp
@@ -1355,32 +1361,5 @@ c996d09 bug_red
    88: #define dsp_get_cpu_cycle_count  __rdtsc
    89: #endif
    90: #endif // _dsp_common_H_
-```
-
-### `lib/esp-dsp/modules/common/include/dsp_err.h` (752 bytes, 23 lines)
-```cpp
-    1: // Copyright 2018-2019 Espressif Systems (Shanghai) PTE LTD
-    2: //
-    3: // Licensed under the Apache License, Version 2.0 (the "License");
-    4: // you may not use this file except in compliance with the License.
-    5: // You may obtain a copy of the License at
-    6: //
-    7: //     http://www.apache.org/licenses/LICENSE-2.0
-    8: //
-    9: // Unless required by applicable law or agreed to in writing, software
-   10: // distributed under the License is distributed on an "AS IS" BASIS,
-   11: // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-   12: // See the License for the specific language governing permissions and
-   13: // limitations under the License.
-   14: 
-   15: 
-   16: #ifndef _DSP_ERR_H_
-   17: #define _DSP_ERR_H_
-   18: 
-   19: #include "stdint.h"
-   20: #include "esp_err.h"
-   21: #include "dsp_err_codes.h"
-   22: 
-   23: #endif // _DSP_ERR_H_
 ```
 

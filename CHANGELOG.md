@@ -1,5 +1,9 @@
 # MultiFX Firmware — Changelog
 
+## [1.0.8] — 2026-12-26
+### Changed
+- Automated pre-commit firmware bump covering `AI_SNAPSHOT.md`, `src/control/AdcDmaSampler.h`, `src/control/Config.h`, `src/control/InputManager.h`, `src/control/PedalManager.h`, `src/core/SystemActions.h` (+2 more).
+
 ## [1.0.7] — 2026-12-17
 ### Changed
 - Automated pre-commit firmware bump covering `AGENTS.md`, `AI_SNAPSHOT.md`, `AUDIT_RULES.md`, `CLAUDE.md`, `GEMINI.md`, `HARDWARE_REF.md` (+4 more).

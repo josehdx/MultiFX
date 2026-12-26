@@ -87,9 +87,23 @@ public:
     }
 
     static void fetchADC(adc_continuous_handle_t handle, volatile bool& isPaused, volatile int& pb1, volatile int& pb2, volatile int& pb3, volatile int& par1, std::atomic<int>& bat) {
+        (void)handle;
         if (isPaused) return;
         
         if (adcLock.test_and_set(std::memory_order_acquire)) return;
+
+#if defined(TARGET_LILYGO) && USE_ESP32S3_ADC_DMA
+        if (pedals.isDmaActive()) {
+            pedals.pollDma();
+            pb1  = static_cast<int>(lroundf(pedals.peekDmaRaw(1)));
+            pb2  = static_cast<int>(lroundf(pedals.peekDmaRaw(2)));
+            par1 = static_cast<int>(lroundf(pedals.peekDmaRaw(3)));
+            bat.store(static_cast<int>(lroundf(pedals.peekDmaRaw(4))), std::memory_order_relaxed);
+            pb3  = static_cast<int>(lroundf(pedals.peekDmaRaw(10)));
+            adcLock.clear(std::memory_order_release);
+            return;
+        }
+#endif
         
         pb1 = analogRead(1); 
         pb2 = analogRead(2); 

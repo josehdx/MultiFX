@@ -47,6 +47,7 @@ struct PedalDspState {
   float    emaOut             = 1992.0f;
   int32_t  stable14Bit        = 8192;   // 0..16383 (8192 = exact pitch-bend center)
   int32_t  stable7Bit         = 0;      // 0..127
+  uint8_t  idleTicks          = MIDI_HYST_RELOCK_TICKS; // boots parked/locked
 };
 
 class PedalDspProcessor {
@@ -61,6 +62,7 @@ public:
       ch.emaInitialized = true;
       ch.stable14Bit    = 8192;
       ch.stable7Bit     = 64;
+      ch.idleTicks      = MIDI_HYST_RELOCK_TICKS;
     }
   }
 
@@ -79,6 +81,7 @@ public:
         outChanged14Bit = true;
         outChanged7Bit  = true;
       }
+      ch.idleTicks = MIDI_HYST_RELOCK_TICKS;
       return outChanged14Bit || outChanged7Bit;
     }
 
@@ -107,18 +110,33 @@ public:
     int32_t target14 = ch.isBipolar ? mapBipolar14Bit(ch, ch.emaOut)
                                     : mapUnipolar14Bit(ch, ch.emaOut);
 
-    // 5. Apply 14-bit hysteresis WITH exact snap-to-endpoints and snap-to-center (8192)
+    // 5. Velocity-gated dynamic breakout hysteresis (8 parked / 3 moving)
+    //    WITH exact snap-to-endpoints and snap-to-center (8192)
     bool snapPoint = (target14 == 0) || (target14 == 16383) ||
                      (ch.isBipolar && target14 == 8192);
+
+    const bool    isParked   = (ch.idleTicks >= MIDI_HYST_RELOCK_TICKS);
+    const int32_t activeHyst = isParked ? MIDI_HYST_14BIT_PARKED : MIDI_HYST_14BIT_MOVING;
+    const int32_t diff14     = abs(target14 - ch.stable14Bit);
 
     if (snapPoint) {
       if (ch.stable14Bit != target14) {
         ch.stable14Bit  = target14;
         outChanged14Bit = true;
       }
-    } else if (abs(target14 - ch.stable14Bit) >= MIDI_HYST_14BIT) {
+      ch.idleTicks = MIDI_HYST_RELOCK_TICKS;
+    } else if (diff14 >= activeHyst) {
       ch.stable14Bit  = target14;
       outChanged14Bit = true;
+      if (diff14 >= MIDI_HYST_14BIT_PARKED || motion >= MIDI_HYST_HOLD_MOTION_RAW) {
+        ch.idleTicks = 0;
+      } else if (ch.idleTicks < MIDI_HYST_RELOCK_TICKS) {
+        ch.idleTicks++;
+      }
+    } else {
+      if (ch.idleTicks < MIDI_HYST_RELOCK_TICKS) {
+        ch.idleTicks++;
+      }
     }
 
     // 6. Derive flicker-free 7-bit CC (0..127) with ~0.75-LSB hysteresis in 14-bit space
@@ -356,7 +374,7 @@ private:
         } else if (!_unpluggedC) {
             // Expanding-only min/max tracking for PB3 (NO leakTimer) so a linear expression
             // pedal with partial mechanical travel still maps cleanly from 0 to 16383.
-            if (rawC > 100.0f && rawC < _pb3.rawMin) {
+            if (rawC >= 0.0f && rawC < _pb3.rawMin) {
                 _pb3.rawMin = rawC;
             }
             if (rawC <= 4095.0f && rawC > _pb3.rawMax) {
@@ -607,6 +625,9 @@ public:
         _pb1.stable14Bit = CENTER_MIDI_VAL;
         _pb2.stable14Bit = CENTER_MIDI_VAL;
         _pb3.stable14Bit = CENTER_MIDI_VAL;
+        _pb1.idleTicks = MIDI_HYST_RELOCK_TICKS;
+        _pb2.idleTicks = MIDI_HYST_RELOCK_TICKS;
+        _pb3.idleTicks = MIDI_HYST_RELOCK_TICKS;
         _lastMidiA = CENTER_MIDI_VAL;
         _lastMidiB = CENTER_MIDI_VAL;
         _lastMidiC = CENTER_MIDI_VAL;

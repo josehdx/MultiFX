@@ -40,6 +40,10 @@ static constexpr float    PEDAL_EMA_MOTION_HI_RAW     = 28.0f;  // raw counts de
 // - Use 6 when +3V3_ADC has the 10R + 47uF RC supply filter (~2,730 clean bipolar steps)
 // - Use 8 on unfiltered +3.3V rail with BLE/TFT active      (~2,048 clean bipolar steps)
 static constexpr int32_t  MIDI_HYST_14BIT             = 8;
+static constexpr int32_t  MIDI_HYST_14BIT_PARKED      = MIDI_HYST_14BIT; // 8: ripple lock when stationary
+static constexpr int32_t  MIDI_HYST_14BIT_MOVING      = 3;               // 3: ~12-bit granularity while actively sweeping
+static constexpr uint8_t  MIDI_HYST_RELOCK_TICKS      = 40;              // 40 * 5 ms = 200 ms idle -> re-lock to PARKED
+static constexpr float    MIDI_HYST_HOLD_MOTION_RAW   = 1.5f;            // raw EMA velocity required to keep MOVING unlocked
 
 // 7-bit MIDI CC hysteresis (in 7-bit CC units)
 static constexpr int32_t  MIDI_HYST_7BIT_CC           = 1;

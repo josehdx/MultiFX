@@ -1,5 +1,9 @@
 # MultiFX Firmware — Changelog
 
+## [1.0.10] — 2026-12-27
+### Changed
+- Automated pre-commit firmware bump covering `.vscode/settings.json`, `AI_SNAPSHOT.md`, `src/control/Config.h`, `src/control/PedalManager.h`.
+
 ## [1.0.9] — 2026-12-26
 ### Changed
 - Automated pre-commit firmware bump covering `AI_SNAPSHOT.md`, `src/control/AdcDmaSampler.h`, `src/control/Config.h`, `src/control/InputManager.h`, `src/control/PedalManager.h`, `src/core/SystemActions.h` (+2 more).

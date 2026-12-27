@@ -1,3 +1,4 @@
 {
-    "cmake.sourceDirectory": "${workspaceFolder}/lib/esp-dsp"
+    "cmake.sourceDirectory": "${workspaceFolder}/lib/esp-dsp",
+    "platformio-ide.autoRebuildAutocompleteIndex": false
 }

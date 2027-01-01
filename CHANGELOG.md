@@ -1,5 +1,9 @@
 # MultiFX Firmware — Changelog
 
+## [1.0.12] — 2027-01-01
+### Changed
+- Automated pre-commit firmware bump covering `AI_SNAPSHOT.md`, `src/control/InputManager.h`, `src/control/MidiHandler.h`, `src/control/MidiRouter.h`, `src/dsp/AudioPipeline.h`, `src/dsp/DSPEngine.h` (+7 more).
+
 ## [1.0.11] — 2027-01-01
 ### Changed
 - Automated pre-commit firmware bump covering `.snapshotignore`, `AI_SNAPSHOT.md`, `src/control/InputManager.h`, `src/control/MidiHandler.h`, `src/control/MidiRouter.h`, `src/core/RoutingConfig.h` (+10 more).

@@ -56,7 +56,7 @@ inline bool channelMessageCallback(ChannelMessage cm) {
         }
         case MidiEvent::KNOB_UPDATE: {
             // updateParameter already handles its own paramMux internally
-            MidiRouter::updateParameter(action.cc, action.val, currentMode, effectMemory, fxParams, lutNeedsUpdate, dspNeedsCommit, feedbackIntervalIdx);
+            MidiRouter::updateParameter(action.cc, action.val, currentMode, effectMemory, fxParams, lutNeedsUpdate, dspNeedsCommit, feedbackIntervalIdx, isMonoPolyActive.load(std::memory_order_acquire), &monoPolyAlgo);
             settingsNeedSaving = true; 
             lastParameterChangeTime = millis();
             break;

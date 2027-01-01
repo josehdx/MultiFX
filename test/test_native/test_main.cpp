@@ -71,7 +71,11 @@ float sanitizeSample(float x) {
 
 }  // namespace multifx_host_ref
 
+#define MULTIFX_TEST_HAS_MIDI_ROUTER 0
+#include "headroom_and_params_test.h"
+
 int main() {
+    runHeadroomAndParamParityTests();
     using namespace multifx_host_ref;
 
     // 1. Battery voltage & percentage curve

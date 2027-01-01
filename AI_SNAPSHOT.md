@@ -4,13 +4,14 @@
 
 - **Repository:** `MultiFX`
 - **Detected Stack:** `Arduino / PlatformIO` (`arduino`)
-- **Tracked/Text Files Scanned:** `59` files (377.9 KB excluding build/cache/binary/secrets)
-- **Top File Types:** `.h` (40), `.md` (7), `(no ext)` (5), `.csv` (2), `.cpp` (2), `.txt` (1), `.ini` (1), `.yml` (1)
+- **Tracked/Text Files Scanned:** `60` files (382.6 KB excluding build/cache/binary/secrets)
+- **Top File Types:** `.h` (41), `.md` (7), `(no ext)` (5), `.csv` (2), `.cpp` (2), `.txt` (1), `.ini` (1), `.yml` (1)
 
 ## Git Status, Recent Commits & Redacted Env
 ```
 
 -- git log -n 8 --oneline --
+c255539 sync
 bfd9e73 syn
 c94de7e sync
 fa325ec sync
@@ -18,7 +19,6 @@ a6d8f1e sync
 9b0f1cd sync
 ed9f6fe sync
 9dfe50c fw update
-e024156 sync
 ```
 
 ## Project File Tree (Filtered)
@@ -28,7 +28,7 @@ e024156 sync
   .snapshotignore                                                   255 bytes
   AGENTS.md                                                        2725 bytes
   AUDIT_RULES.md                                                  17230 bytes
-  CHANGELOG.md                                                     2801 bytes
+  CHANGELOG.md                                                     3050 bytes
   CLAUDE.md                                                        1198 bytes
   GEMINI.md                                                        5715 bytes
   HARDWARE_REF.md                                                 10490 bytes
@@ -43,9 +43,9 @@ e024156 sync
   src/idf_component.yml                                              29 bytes
   src/control/AdcDmaSampler.h                                      7732 bytes
   src/control/Config.h                                             3178 bytes
-  src/control/InputManager.h                                      18388 bytes
-  src/control/MidiHandler.h                                       12308 bytes
-  src/control/MidiRouter.h                                         4740 bytes
+  src/control/InputManager.h                                      18453 bytes
+  src/control/MidiHandler.h                                       12373 bytes
+  src/control/MidiRouter.h                                         5114 bytes
   src/control/PedalManager.h                                      23212 bytes
   src/core/RoutingConfig.h                                         9719 bytes
   src/core/SpinlockGuard.h                                          904 bytes
@@ -55,11 +55,12 @@ e024156 sync
   src/core/SystemState.h                                           7971 bytes
   src/core/main.cpp                                                9565 bytes
   src/dsp/AudioBufferManager.h                                     4560 bytes
-  src/dsp/AudioPipeline.h                                         25977 bytes
+  src/dsp/AudioPipeline.h                                         26975 bytes
   src/dsp/AudioTask.h                                              6459 bytes
-  src/dsp/DSPEngine.h                                             12531 bytes
+  src/dsp/DSPEngine.h                                             12488 bytes
   src/dsp/LUTManager.h                                             5379 bytes
   src/dsp/LUTTask.h                                                2525 bytes
+  src/dsp/MixdownHeadroom.h                                        2961 bytes
   src/dsp/effects/FX_Capo.h                                         305 bytes
   src/dsp/effects/FX_Chorus.h                                       573 bytes
   src/dsp/effects/FX_Feedback.h                                    3038 bytes
@@ -72,11 +73,11 @@ e024156 sync
   src/dsp/effects/FX_Whammy.h                                       269 bytes
   src/dsp/effects/MonoPolyTracker.h                               19415 bytes
   src/hardware/BluetoothManager.h                                 27410 bytes
-  src/hardware/BoardHAL.h                                          9028 bytes
+  src/hardware/BoardHAL.h                                          9053 bytes
   src/hardware/I2SManager.h                                        3907 bytes
   src/hardware/PowerManager.h                                      3638 bytes
   src/hardware/USBMscManager.h                                    11760 bytes
-  src/system/DisplayManager.h                                     23982 bytes
+  src/system/DisplayManager.h                                     24051 bytes
   src/system/FirmwareManager.h                                    11811 bytes
   src/system/SerialMonitor.h                                       5724 bytes
   src/system/SettingsManager.h                                     3547 bytes
@@ -84,7 +85,7 @@ e024156 sync
   src/system/TelemetryManager.h                                    4241 bytes
 ```
 
-## Source & Config Snapshot (15/50 files, mode=sliced)
+## Source & Config Snapshot (15/51 files, mode=sliced)
 ### `platformio.ini` (3999 bytes, 145 lines)
 ```ini
     1: [platformio]
@@ -281,7 +282,7 @@ e024156 sync
    43: ---
    44: 
    45: ## Firmware Version & Automation Layers
-   46: - **Firmware Release Stamp (`VERSION.txt`):** Canonical SemVer string (`1.0.10`, injected as `-D FW_VERSION` at build time via `scripts/pio_version.py` and auto-bumped on commit via `.githooks/pre-commit` + `scripts/bump_version.py`).
+   46: - **Firmware Release Stamp (`VERSION.txt`):** Canonical SemVer string (`1.0.11`, injected as `-D FW_VERSION` at build time via `scripts/pio_version.py` and auto-bumped on commit via `.githooks/pre-commit` + `scripts/bump_version.py`).
    47: - **Layer 1 — Build, Logged USB-Serial Upload & USB-MSC OTA Deploy (`scripts/upload_fw.sh`, `scripts/deploy_ota.sh`, `.vscode/tasks.json`):** Uploads via USB-Serial (`logs/upload/latest.log`, optional `--monitor` -> `logs/monitor/latest.log`) or stages `firmware.bin <= 4 MB` onto the `ffat` USB MSC drive (`logs/deploy_ota/latest.log`), preserving `nvs`.
    48: - **Layer 2 — Zero-Hardware Build & Static Gate (`scripts/verify_build.sh`):** Verifies `VERSION.txt` sync, Python/Bash syntax, `pio run -e lilygo-t-display-s3`, `compile_commands.json`, and `cppcheck` on `src/`.
    49: - **Layer 3 — Host-Native DSP & MIDI Unit Tests (`pio test -e native`, `test/test_native/test_main.cpp`):** Runs pitch LUT, battery curve, MIDI CC routing, ring-buffer wrap, and `NaN`/`Inf` safety checks natively on macOS.
@@ -408,54 +409,58 @@ e024156 sync
    89: - **Zero-Hallucination Quote Rule:** Any finding whose quoted snippet does not appear verbatim in the cited file is invalid and MUST be dropped before Stage 5 / final reporting.
 ```
 
-### `CHANGELOG.md` (2801 bytes, 46 lines)
+### `CHANGELOG.md` (3050 bytes, 50 lines)
 ```markdown
     1: # MultiFX Firmware — Changelog
     2: 
-    3: ## [1.0.10] — 2026-12-27
+    3: ## [1.0.11] — 2027-01-01
     4: ### Changed
-    5: - Automated pre-commit firmware bump covering `.vscode/settings.json`, `AI_SNAPSHOT.md`, `src/control/Config.h`, `src/control/PedalManager.h`.
+    5: - Automated pre-commit firmware bump covering `.snapshotignore`, `AI_SNAPSHOT.md`, `src/control/InputManager.h`, `src/control/MidiHandler.h`, `src/control/MidiRouter.h`, `src/core/RoutingConfig.h` (+10 more).
     6: 
-    7: ## [1.0.9] — 2026-12-26
+    7: ## [1.0.10] — 2026-12-27
     8: ### Changed
-    9: - Automated pre-commit firmware bump covering `AI_SNAPSHOT.md`, `src/control/AdcDmaSampler.h`, `src/control/Config.h`, `src/control/InputManager.h`, `src/control/PedalManager.h`, `src/core/SystemActions.h` (+2 more).
+    9: - Automated pre-commit firmware bump covering `.vscode/settings.json`, `AI_SNAPSHOT.md`, `src/control/Config.h`, `src/control/PedalManager.h`.
    10: 
-   11: ## [1.0.8] — 2026-12-26
+   11: ## [1.0.9] — 2026-12-26
    12: ### Changed
    13: - Automated pre-commit firmware bump covering `AI_SNAPSHOT.md`, `src/control/AdcDmaSampler.h`, `src/control/Config.h`, `src/control/InputManager.h`, `src/control/PedalManager.h`, `src/core/SystemActions.h` (+2 more).
    14: 
-   15: ## [1.0.7] — 2026-12-17
+   15: ## [1.0.8] — 2026-12-26
    16: ### Changed
-   17: - Automated pre-commit firmware bump covering `AGENTS.md`, `AI_SNAPSHOT.md`, `AUDIT_RULES.md`, `CLAUDE.md`, `GEMINI.md`, `HARDWARE_REF.md` (+4 more).
+   17: - Automated pre-commit firmware bump covering `AI_SNAPSHOT.md`, `src/control/AdcDmaSampler.h`, `src/control/Config.h`, `src/control/InputManager.h`, `src/control/PedalManager.h`, `src/core/SystemActions.h` (+2 more).
    18: 
-   19: ## [1.0.6] — 2026-12-15
+   19: ## [1.0.7] — 2026-12-17
    20: ### Changed
-   21: - Automated pre-commit firmware bump covering `AI_SNAPSHOT.md`, `scripts/__pycache__/bump_version.cpython-314.pyc`, `scripts/__pycache__/hil_soak_test.cpython-314.pyc`, `scripts/__pycache__/pio_version.cpython-314.pyc`, `scripts/__pycache__/verify_kicad_pinmap.cpython-314.pyc`.
+   21: - Automated pre-commit firmware bump covering `AGENTS.md`, `AI_SNAPSHOT.md`, `AUDIT_RULES.md`, `CLAUDE.md`, `GEMINI.md`, `HARDWARE_REF.md` (+4 more).
    22: 
-   23: ## [1.0.5] — 2026-12-14
+   23: ## [1.0.6] — 2026-12-15
    24: ### Changed
-   25: - Automated pre-commit firmware bump covering `AI_SNAPSHOT.md`.
+   25: - Automated pre-commit firmware bump covering `AI_SNAPSHOT.md`, `scripts/__pycache__/bump_version.cpython-314.pyc`, `scripts/__pycache__/hil_soak_test.cpython-314.pyc`, `scripts/__pycache__/pio_version.cpython-314.pyc`, `scripts/__pycache__/verify_kicad_pinmap.cpython-314.pyc`.
    26: 
-   27: ## [1.0.4] — 2026-12-14
+   27: ## [1.0.5] — 2026-12-14
    28: ### Changed
-   29: - Automated pre-commit firmware bump covering `.gitignore`, `build.log`.
+   29: - Automated pre-commit firmware bump covering `AI_SNAPSHOT.md`.
    30: 
-   31: ## [1.0.3] — 2026-12-13
+   31: ## [1.0.4] — 2026-12-14
    32: ### Changed
-   33: - Automated pre-commit firmware bump covering `AUDIT_RULES.md`, `HARDWARE_REF.md`, `build.log`, `src/core/SystemActions.h`, `src/core/SystemBootloader.h`, `src/core/SystemState.cpp` (+7 more).
+   33: - Automated pre-commit firmware bump covering `.gitignore`, `build.log`.
    34: 
-   35: ## [1.0.2] — 2026-12-13
+   35: ## [1.0.3] — 2026-12-13
    36: ### Changed
-   37: - Automated pre-commit firmware bump covering `build.log`, `src/control/MidiHandler.h`, `src/control/MidiRouter.h`, `src/core/SystemActions.h`, `src/core/SystemBootloader.h`, `src/core/SystemState.cpp` (+11 more).
+   37: - Automated pre-commit firmware bump covering `AUDIT_RULES.md`, `HARDWARE_REF.md`, `build.log`, `src/core/SystemActions.h`, `src/core/SystemBootloader.h`, `src/core/SystemState.cpp` (+7 more).
    38: 
-   39: ## [1.0.1] — 2026-12-11
+   39: ## [1.0.2] — 2026-12-13
    40: ### Changed
-   41: - Automated pre-commit firmware bump covering `.gitignore`, `.vscode/tasks.json`, `logs/verify_build/verify_build_20261211_184624.log`, `platformio.ini`, `scripts/__pycache__/bump_version.cpython-314.pyc`, `scripts/__pycache__/hil_soak_test.cpython-314.pyc` (+25 more).
+   41: - Automated pre-commit firmware bump covering `build.log`, `src/control/MidiHandler.h`, `src/control/MidiRouter.h`, `src/core/SystemActions.h`, `src/core/SystemBootloader.h`, `src/core/SystemState.cpp` (+11 more).
    42: 
-   43: ## [1.0.0] — 2026-12-11
-   44: ### Added
-   45: - Canonical `VERSION.txt` release tracking (`-D FW_VERSION` via `scripts/pio_version.py`) and `.githooks/pre-commit` auto-versioning.
-   46: - Five-layer automation suite: USB-MSC OTA deployment (`scripts/deploy_ota.sh`), zero-hardware build/static gate (`scripts/verify_build.sh`), host-native C++ DSP/MIDI unit tests (`test/test_native/test_main.cpp`), HIL USB-MIDI soak & core-dump decoder (`scripts/hil_soak_test.py`, `scripts/decode_coredump.sh`), and KiCad-to-firmware pinout verifier (`scripts/verify_kicad_pinmap.py`).
+   43: ## [1.0.1] — 2026-12-11
+   44: ### Changed
+   45: - Automated pre-commit firmware bump covering `.gitignore`, `.vscode/tasks.json`, `logs/verify_build/verify_build_20261211_184624.log`, `platformio.ini`, `scripts/__pycache__/bump_version.cpython-314.pyc`, `scripts/__pycache__/hil_soak_test.cpython-314.pyc` (+25 more).
+   46: 
+   47: ## [1.0.0] — 2026-12-11
+   48: ### Added
+   49: - Canonical `VERSION.txt` release tracking (`-D FW_VERSION` via `scripts/pio_version.py`) and `.githooks/pre-commit` auto-versioning.
+   50: - Five-layer automation suite: USB-MSC OTA deployment (`scripts/deploy_ota.sh`), zero-hardware build/static gate (`scripts/verify_build.sh`), host-native C++ DSP/MIDI unit tests (`test/test_native/test_main.cpp`), HIL USB-MIDI soak & core-dump decoder (`scripts/hil_soak_test.py`, `scripts/decode_coredump.sh`), and KiCad-to-firmware pinout verifier (`scripts/verify_kicad_pinmap.py`).
 ```
 
 ### `CLAUDE.md` (1198 bytes, 16 lines)
@@ -861,7 +866,7 @@ e024156 sync
    54: static constexpr float    PEDAL_UNPLUG_RAW_THRESHOLD  = 4050.0f;
 ```
 
-### `src/control/InputManager.h` (18388 bytes, 359 lines)
+### `src/control/InputManager.h` (18453 bytes, 359 lines)
 ```cpp
     1: #pragma once
     2: #include "SystemState.h"
@@ -1031,7 +1036,7 @@ e024156 sync
   344:                 int currentMode = activeEffectMode.load(std::memory_order_acquire);
   345:                 {
   346:                     CriticalSectionGuard lock(MidiRouter::paramMux);
-  347:                     MidiRouter::updateParameter(ccCoarse, val, currentMode, effectMemory, fxParams, lutNeedsUpdate, dspNeedsCommit, feedbackIntervalIdx);
+  347:                     MidiRouter::updateParameter(ccCoarse, val, currentMode, effectMemory, fxParams, lutNeedsUpdate, dspNeedsCommit, feedbackIntervalIdx, isMonoPolyActive.load(std::memory_order_acquire), &monoPolyAlgo);
   348:                     settingsNeedSaving = true;
   349:                     lastParameterChangeTime = nowMs;
   350:                 }
@@ -1046,7 +1051,7 @@ e024156 sync
   359: };
 ```
 
-### `src/control/MidiHandler.h` (12308 bytes, 272 lines)
+### `src/control/MidiHandler.h` (12373 bytes, 272 lines)
 ```cpp
     1: #pragma once
     2: #include "SystemState.h"
@@ -1106,7 +1111,7 @@ e024156 sync
    56:         }
    57:         case MidiEvent::KNOB_UPDATE: {
    58:             // updateParameter already handles its own paramMux internally
-   59:             MidiRouter::updateParameter(action.cc, action.val, currentMode, effectMemory, fxParams, lutNeedsUpdate, dspNeedsCommit, feedbackIntervalIdx);
+   59:             MidiRouter::updateParameter(action.cc, action.val, currentMode, effectMemory, fxParams, lutNeedsUpdate, dspNeedsCommit, feedbackIntervalIdx, isMonoPolyActive.load(std::memory_order_acquire), &monoPolyAlgo);
    60:             settingsNeedSaving = true; 
    61:             lastParameterChangeTime = millis();
    62:             break;
@@ -1231,7 +1236,7 @@ e024156 sync
   272: }
 ```
 
-### `src/control/MidiRouter.h` (4740 bytes, 129 lines)
+### `src/control/MidiRouter.h` (5114 bytes, 136 lines)
 ```cpp
     1: #pragma once
     2: 
@@ -1324,44 +1329,51 @@ e024156 sync
    89:         float fxParams[10][5], 
    90:         volatile bool& lutNeedsUpdate, 
    91:         std::atomic<bool>& dspNeedsCommit, 
-   92:         std::atomic<int>& feedbackIntervalIdx) 
-   93:     {
-   94:         int paramIdx = (int)cc - 24;
-   95:         if (paramIdx < 0 || paramIdx >= 5) return;
-   96:         
-   97:         int safeMode = (currentMode % 10 + 10) % 10;
-   98:         float normalizedVal = (float)(val & 0x7F) / 127.0f;
-   99:         bool lutChanged = false;
-  100:         
-  101:         {
-  102:             CriticalSectionGuard lock(paramMux);
-  103:             
-  104:             if (safeMode == 0 && paramIdx == 2) {
-  105:                 effectMemory[0] = roundf((normalizedVal * 48.0f) - 24.0f);
-  106:                 lutChanged = true;
-  107:             } 
-  108:             else if (safeMode == 0 && paramIdx == 3) {
-  109:                 effectMemory[1] = roundf((normalizedVal * 48.0f) - 24.0f);
-  110:                 lutChanged = true;
-  111:             } 
-  112:             else {
-  113:                 fxParams[safeMode][paramIdx] = normalizedVal;
-  114:             }
-  115:             
-  116:             if (safeMode == 2 && paramIdx == 0) {
-  117:                 int fbIdx = constrain((int)(normalizedVal * 4.99f), 0, 4);
-  118:                 feedbackIntervalIdx.store(fbIdx, std::memory_order_release);
-  119:                 lutChanged = true;
-  120:             }
-  121:         }
-  122:         
-  123:         if (lutChanged) {
-  124:             lutNeedsUpdate = true;
-  125:             asyncLutUpdateRequested.store(true, std::memory_order_release);
-  126:         }
-  127:         dspNeedsCommit.store(true, std::memory_order_release);
-  128:     }
-  129: };
+   92:         std::atomic<int>& feedbackIntervalIdx,
+   93:         bool monoPolyMode = false,
+   94:         std::atomic<int>* monoAlgoOut = nullptr) 
+   95:     {
+   96:         int paramIdx = (int)cc - 24;
+   97:         if (paramIdx < 0 || paramIdx >= 5) return;
+   98:         
+   99:         int safeMode = (currentMode % 10 + 10) % 10;
+  100:         float normalizedVal = (float)(val & 0x7F) / 127.0f;
+  101:         bool lutChanged = false;
+  102:         
+  103:         {
+  104:             CriticalSectionGuard lock(paramMux);
+  105:             
+  106:             if (safeMode == 0 && !monoPolyMode && paramIdx == 2) {
+  107:                 effectMemory[0] = roundf((normalizedVal * 48.0f) - 24.0f);
+  108:                 lutChanged = true;
+  109:             } 
+  110:             else if (safeMode == 0 && !monoPolyMode && paramIdx == 3) {
+  111:                 effectMemory[1] = roundf((normalizedVal * 48.0f) - 24.0f);
+  112:                 lutChanged = true;
+  113:             } 
+  114:             else {
+  115:                 fxParams[safeMode][paramIdx] = normalizedVal;
+  116:             }
+  117: 
+  118:             if (safeMode == 0 && monoPolyMode && paramIdx == 0 && monoAlgoOut != nullptr) {
+  119:                 int algoIdx = constrain((int)(normalizedVal * 4.99f), 0, 4);
+  120:                 monoAlgoOut->store(algoIdx, std::memory_order_release);
+  121:             }
+  122:             
+  123:             if (safeMode == 2 && paramIdx == 0) {
+  124:                 int fbIdx = constrain((int)(normalizedVal * 4.99f), 0, 4);
+  125:                 feedbackIntervalIdx.store(fbIdx, std::memory_order_release);
+  126:                 lutChanged = true;
+  127:             }
+  128:         }
+  129:         
+  130:         if (lutChanged) {
+  131:             lutNeedsUpdate = true;
+  132:             asyncLutUpdateRequested.store(true, std::memory_order_release);
+  133:         }
+  134:         dspNeedsCommit.store(true, std::memory_order_release);
+  135:     }
+  136: };
 ```
 
 ### `src/control/PedalManager.h` (23212 bytes, 671 lines)

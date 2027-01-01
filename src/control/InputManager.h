@@ -344,7 +344,7 @@ public:
                 int currentMode = activeEffectMode.load(std::memory_order_acquire);
                 {
                     CriticalSectionGuard lock(MidiRouter::paramMux);
-                    MidiRouter::updateParameter(ccCoarse, val, currentMode, effectMemory, fxParams, lutNeedsUpdate, dspNeedsCommit, feedbackIntervalIdx);
+                    MidiRouter::updateParameter(ccCoarse, val, currentMode, effectMemory, fxParams, lutNeedsUpdate, dspNeedsCommit, feedbackIntervalIdx, isMonoPolyActive.load(std::memory_order_acquire), &monoPolyAlgo);
                     settingsNeedSaving = true;
                     lastParameterChangeTime = nowMs;
                 }

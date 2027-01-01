@@ -9,6 +9,7 @@
 #include "dsps_biquad.h"
 #include "FX_Swell.h"
 #include "RoutingConfig.h"
+#include "MixdownHeadroom.h"
 
 #define SRAM_PITCH_BUF_SIZE 8192
 #define SRAM_PITCH_BUF_MASK 0x1FFF
@@ -220,7 +221,7 @@ public:
         #pragma GCC unroll 4
         for(int i = 0; i < framesRead; i++) {
             float sMix = 1e-9f;
-            if(__builtin_expect(!activeGroup && localFrzRamp <= 0.0f && localFbRamp <= 0.0f && padFilterBuf[i] <= 0.001f, 0)) {
+            if(__builtin_expect(!activeGroup && localFrzRamp <= 0.0f && localFbRamp <= 0.0f && fabsf(padFilterBuf[i]) <= 0.001f, 0)) {
                 sMix = dryBuf[i];
             } else {
                 sMix = __builtin_fmaf(__builtin_fmaf(w1Buf[i], g_whammy, dryBuf[i] * g_dry), g_base, sMix);
@@ -230,18 +231,18 @@ public:
                 sMix = __builtin_fmaf(fzOutBuf[i], g_frz, sMix);
                 sMix = __builtin_fmaf(fbOutBuf[i], g_fb, sMix);
                 
-                float x = __builtin_fmaxf(-1.15f, __builtin_fminf(sMix * 0.85f, 1.15f));
-                sMix = __builtin_fmaf(1.5f, x, -0.5f * x * x * x);
+                sMix = MixdownHeadroom::softLimitSample(sMix);
             }
             
             sMix *= masterGainBuf[i];
+            if (__builtin_expect(isNonFinite(sMix), 0)) sMix = 0.0f;
             sMixBuf[i] = sMix;
             
             float abs_in = fabsf(inBuf[i]), abs_out = fabsf(sMix);
             if(__builtin_expect(abs_in > localPeakIn, 0)) localPeakIn = abs_in;
             if(__builtin_expect(abs_out > localPeakOut, 0)) localPeakOut = abs_out;
             
-            int32_t finalOut = (int32_t)(__builtin_fmaxf(-0.999f, __builtin_fminf(sMix, 0.999f)) * 2147483520.0f) & 0xFFFFFF00;
+            int32_t finalOut = MixdownHeadroom::quantizeI2s24In32(sMix);
             i2s_out_block[i * 2]     = finalOut; 
             i2s_out_block[i * 2 + 1] = finalOut;
         }

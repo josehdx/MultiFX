@@ -58,8 +58,10 @@ public:
     }
 
     static inline __attribute__((always_inline)) void processBlock(int framesRead, DSPCoreState* activeDSP) {
+        static float smoothedBusScale = 1.0f;
         if (__builtin_expect(routingFilterResetRequested.exchange(false, std::memory_order_acq_rel), 0)) {
             synthEnv = 0.0f; synthFilter = 0.0f; synthBandpass = 0.0f;
+            smoothedBusScale = 1.0f;
             padEnv = 0.0f; padVectorFilter.reset(); lastPadCutoff = -1.0f;
             apfNeedsClear = true; diffuserIdx = 0;
             if (diffuserBuf) memset(diffuserBuf, 0, 1024 * sizeof(float));
@@ -107,15 +109,20 @@ public:
         float p_w_wet = localMonoPolyActive ? c_fx[0][4] : c_fx[0][1];
         
         float p_fz_apf=c_fx[1][0], p_fz_att=c_fx[1][1], p_fz_rel=c_fx[1][2];
-        float p_fb_spd=c_fx[2][0], p_fb_drv=c_fx[2][1], p_fb_off=c_fx[2][2];
+        float p_fb_spd = (c_fx[2][0] <= 1.0f) ? (2048.0f + c_fx[2][0] * 6144.0f) : c_fx[2][0];
+        float p_fb_drv = (c_fx[2][1] <= 1.0f) ? (1.0f + c_fx[2][1] * 38.6667f) : c_fx[2][1];
+        float p_fb_off = c_fx[2][2];
         float p_hr_mix=c_fx[3][0];
         float p_sy_att=c_fx[5][0], p_sy_rel=c_fx[5][1], p_sy_flt=c_fx[5][2], p_sy_mix=c_fx[5][3];
-        float p_pd_sm=c_fx[6][0], p_pd_mix=c_fx[6][1];
-        float p_ch_spd=c_fx[7][0], p_ch_mix=c_fx[7][1];
+        float p_pd_sm=c_fx[6][0];
+        float p_pd_mix = (c_fx[6][1] <= 1.0f) ? (c_fx[6][1] * 1.5f) : c_fx[6][1];
+        float p_ch_spd = (c_fx[7][0] <= 1.0f) ? (128.0f + c_fx[7][0] * 2816.0f) : c_fx[7][0];
+        float p_ch_mix=c_fx[7][1];
         float p_sw_thr=c_fx[8][0], p_sw_att=c_fx[8][1], p_sw_rel=c_fx[8][2];
         float p_vb_dep=c_fx[9][0];
         
-        float glideSec = 0.015f + (c_fx[0][4] * 0.185f); 
+        float glideParam = localMonoPolyActive ? 0.0f : c_fx[0][4];
+        float glideSec = 0.015f + (glideParam * 0.185f); 
         float portamentoCoeff = 1.0f - expf(-1.0f / (glideSec * sr));
         
         float chorusPhaseIncr = p_ch_spd / sr;
@@ -155,9 +162,7 @@ public:
         bool activeGroup = c_w || localMonoPolyActive || harmActive || chorusActive || feedbackActive || synthActive || padActive || frzActive || vibratoActive || capoActive;
         const bool frzInDryGroup = !freezeParallelDrone && (frzActive || (localFrzRamp > 0.0f));
         bool dryGroup = chorusActive || padActive || frzInDryGroup || feedbackActive || (localFbRamp > 0.0f);
-        bool repeatGroup = capoActive || synthActive || vibratoActive || padActive || harmActive;
-        
-        float g_base=0.0f; if(dryGroup) { if(!repeatGroup) g_base=0.4f; } else if(harmActive) g_base=0.5f; else g_base=1.0f; 
+        float g_base = dryGroup ? 0.4f : (harmActive ? 0.5f : 1.0f);
         float g_w2 = harmActive ? p_hr_mix : 0.0f;
         float g_w3 = chorusActive ? p_ch_mix : 0.0f;
         
@@ -171,6 +176,22 @@ public:
         const bool useW1ForPostSynth = synthActive && synthPostWhammy && !c_w && !localMonoPolyActive;
         float g_whammy = (c_w || localMonoPolyActive) ? p_w_wet : (useW1ForPostSynth ? 1.0f : 0.0f);
         float g_dry    = (c_w || localMonoPolyActive) ? p_w_dry : (useW1ForPostSynth ? 0.0f : 1.0f);
+
+        const float targetBusScale = MixdownHeadroom::computeBusHeadroomScale(
+            g_whammy, g_dry, g_base, g_w2, g_w3, g_pad, g_frz, g_fb);
+        if (__builtin_expect(DSPEngine::isNonFinite(smoothedBusScale), 0)) {
+            smoothedBusScale = 1.0f;
+        }
+        const float busSlewAlpha = (targetBusScale < smoothedBusScale)
+            ? (0.35f * srScale)
+            : (0.08f * srScale);
+        smoothedBusScale += (targetBusScale - smoothedBusScale) * __builtin_fminf(1.0f, busSlewAlpha);
+        g_base *= smoothedBusScale;
+        g_w2   *= smoothedBusScale;
+        g_w3   *= smoothedBusScale;
+        g_pad  *= smoothedBusScale;
+        g_frz  *= smoothedBusScale;
+        g_fb   *= smoothedBusScale;
         
         float vol_alpha=0.01f*srScale, envRetain=powf(0.99f,srScale), envAttack=1.0f-envRetain;
 

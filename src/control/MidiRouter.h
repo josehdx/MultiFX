@@ -89,7 +89,9 @@ public:
         float fxParams[10][5], 
         volatile bool& lutNeedsUpdate, 
         std::atomic<bool>& dspNeedsCommit, 
-        std::atomic<int>& feedbackIntervalIdx) 
+        std::atomic<int>& feedbackIntervalIdx,
+        bool monoPolyMode = false,
+        std::atomic<int>* monoAlgoOut = nullptr) 
     {
         int paramIdx = (int)cc - 24;
         if (paramIdx < 0 || paramIdx >= 5) return;
@@ -101,16 +103,21 @@ public:
         {
             CriticalSectionGuard lock(paramMux);
             
-            if (safeMode == 0 && paramIdx == 2) {
+            if (safeMode == 0 && !monoPolyMode && paramIdx == 2) {
                 effectMemory[0] = roundf((normalizedVal * 48.0f) - 24.0f);
                 lutChanged = true;
             } 
-            else if (safeMode == 0 && paramIdx == 3) {
+            else if (safeMode == 0 && !monoPolyMode && paramIdx == 3) {
                 effectMemory[1] = roundf((normalizedVal * 48.0f) - 24.0f);
                 lutChanged = true;
             } 
             else {
                 fxParams[safeMode][paramIdx] = normalizedVal;
+            }
+
+            if (safeMode == 0 && monoPolyMode && paramIdx == 0 && monoAlgoOut != nullptr) {
+                int algoIdx = constrain((int)(normalizedVal * 4.99f), 0, 4);
+                monoAlgoOut->store(algoIdx, std::memory_order_release);
             }
             
             if (safeMode == 2 && paramIdx == 0) {

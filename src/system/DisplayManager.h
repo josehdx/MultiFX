@@ -441,12 +441,13 @@ public:
                 isBip = false;
             } 
             else if (d.activeMode == 0) {
-                if (i == 2 || i == 3) {
+                if (!d.isMonoPolyActive && (i == 2 || i == 3)) {
                     snprintf(buf, sizeof(buf), "%+d", (int)d.paramVals[i]);
                     pNorm = d.paramVals[i] / 24.0f;
                     isBip = true;
                 } else {
                     snprintf(buf, sizeof(buf), "%.2f", d.paramVals[i]);
+                    pNorm = d.paramVals[i];
                     isBip = false;
                 }
             } 

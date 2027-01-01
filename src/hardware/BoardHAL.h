@@ -162,7 +162,7 @@ public:
                 dData.paramVals[i] = activeDSP->params[activeDSP->activeMode % 10][i]; 
             }
             
-            if (dData.activeMode == 0) {
+            if (dData.activeMode == 0 && !isMonoPolyActiveFlag) {
                 dData.paramVals[2] = activeDSP->fxMem[0];
                 dData.paramVals[3] = activeDSP->fxMem[1];
             }

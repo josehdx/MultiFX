@@ -3,6 +3,7 @@
 
 #include <Preferences.h>
 #include <string.h>
+#include "RoutingConfig.h"
 
 class SettingsManager {
 private:
@@ -14,6 +15,7 @@ private:
     uint16_t lastSavedFxStates = 0xFFFF;
     uint32_t lastSavedSampleRate = 0;
     uint8_t lastSavedDspData[256]; 
+    FxRoutingState lastSavedRouting = makeDefaultFxRouting();
     
 public:
     void init(Preferences& prefs) {
@@ -31,6 +33,9 @@ public:
         
         size_t len = prefs.getBytes("dspData", lastSavedDspData, sizeof(lastSavedDspData));
         if (len == 0) memset(lastSavedDspData, 0, sizeof(lastSavedDspData));
+        size_t rLen = prefs.getBytes("fxRouting", &lastSavedRouting, sizeof(FxRoutingState));
+        if (rLen != sizeof(FxRoutingState)) { lastSavedRouting = makeDefaultFxRouting(); }
+        else { sanitizeFxRouting(lastSavedRouting); }
     }
 
     void save(Preferences& prefs, int mode, int lat, int fbIdx, bool pb2Wiper, bool volMode, uint16_t fxStates, uint32_t sr, void* dspData, size_t dataSize) {
@@ -48,6 +53,27 @@ public:
         if (dspDataChanged) {
             prefs.putBytes("dspData", dspData, dataSize);
             memcpy(lastSavedDspData, dspData, dataSize);
+        }
+    }
+
+    FxRoutingState loadRouting(Preferences& prefs) {
+        FxRoutingState loaded = makeDefaultFxRouting();
+        size_t rLen = prefs.getBytes("fxRouting", &loaded, sizeof(FxRoutingState));
+        if (rLen == sizeof(FxRoutingState)) {
+            sanitizeFxRouting(loaded);
+        } else {
+            loaded = makeDefaultFxRouting();
+        }
+        lastSavedRouting = loaded;
+        return loaded;
+    }
+
+    void saveRouting(Preferences& prefs, const FxRoutingState& routing) {
+        FxRoutingState clean = routing;
+        sanitizeFxRouting(clean);
+        if (!fxRoutingEquals(clean, lastSavedRouting)) {
+            prefs.putBytes("fxRouting", &clean, sizeof(FxRoutingState));
+            lastSavedRouting = clean;
         }
     }
 };

@@ -180,6 +180,11 @@ public:
             
             dData.latencyMode = latencyMode.load(std::memory_order_relaxed);
             dData.isKnobEditMode = isKnobEditMode;
+            dData.isChainEditMode = isChainEditMode;
+            dData.chainEditSlot = chainEditSlot;
+            dData.routing = activeDSP->routing;
+            dData.draftRouting = draftFxRouting;
+            dData.chainEditDirty = isChainEditMode && !fxRoutingEquals(draftFxRouting, activeDSP->routing);
             dData.showBleWarning = showBleWarning;
             dData.showSavingScreen = showSavingScreen;
             dData.showKnobModeScreen = showKnobModeScreen;

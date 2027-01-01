@@ -1,5 +1,9 @@
 # MultiFX Firmware — Changelog
 
+## [1.0.11] — 2027-01-01
+### Changed
+- Automated pre-commit firmware bump covering `.snapshotignore`, `AI_SNAPSHOT.md`, `src/control/InputManager.h`, `src/control/MidiHandler.h`, `src/control/MidiRouter.h`, `src/core/RoutingConfig.h` (+10 more).
+
 ## [1.0.10] — 2026-12-27
 ### Changed
 - Automated pre-commit firmware bump covering `.vscode/settings.json`, `AI_SNAPSHOT.md`, `src/control/Config.h`, `src/control/PedalManager.h`.

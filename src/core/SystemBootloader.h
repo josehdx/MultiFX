@@ -86,6 +86,11 @@ public:
         freezeLength = loadedSr;
         feedbackIntervalIdx.store(constrain(preferences.getInt("fbIdx", 0), 0, 4), std::memory_order_release);
 
+        activeFxRouting = settingsMgr.loadRouting(preferences);
+        pendingFxRouting = activeFxRouting;
+        dspStates[0].routing = activeFxRouting;
+        dspStates[1].routing = activeFxRouting;
+
         AppSettings savedSettings;
         size_t len = preferences.getBytes("dspData", &savedSettings, sizeof(AppSettings));
         if(len == sizeof(AppSettings)) {

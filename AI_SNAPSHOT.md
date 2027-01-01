@@ -4,13 +4,14 @@
 
 - **Repository:** `MultiFX`
 - **Detected Stack:** `Arduino / PlatformIO` (`arduino`)
-- **Tracked/Text Files Scanned:** `470` files (22653.0 KB excluding build/cache/binary/secrets)
-- **Top File Types:** `.c` (172), `.h` (116), `.s` (92), `.cpp` (21), `(no ext)` (14), `.md` (13), `.py` (8), `.rst` (7)
+- **Tracked/Text Files Scanned:** `59` files (377.9 KB excluding build/cache/binary/secrets)
+- **Top File Types:** `.h` (40), `.md` (7), `(no ext)` (5), `.csv` (2), `.cpp` (2), `.txt` (1), `.ini` (1), `.yml` (1)
 
 ## Git Status, Recent Commits & Redacted Env
 ```
 
 -- git log -n 8 --oneline --
+bfd9e73 syn
 c94de7e sync
 fa325ec sync
 a6d8f1e sync
@@ -18,265 +19,72 @@ a6d8f1e sync
 ed9f6fe sync
 9dfe50c fw update
 e024156 sync
-c996d09 bug_red
 ```
 
 ## Project File Tree (Filtered)
 ```
   .cbmignore                                                        350 bytes
   .gitignore                                                        291 bytes
+  .snapshotignore                                                   255 bytes
   AGENTS.md                                                        2725 bytes
   AUDIT_RULES.md                                                  17230 bytes
-  CHANGELOG.md                                                     2618 bytes
+  CHANGELOG.md                                                     2801 bytes
   CLAUDE.md                                                        1198 bytes
   GEMINI.md                                                        5715 bytes
   HARDWARE_REF.md                                                 10490 bytes
-  README.md                                                        4922 bytes
-  VERSION.txt                                                         6 bytes
-  compile_commands.json                                        21209304 bytes
+  README.md                                                        4923 bytes
+  VERSION.txt                                                         7 bytes
   partitions.csv                                                    304 bytes
   partitions_16MB.csv                                               304 bytes
   platformio.ini                                                   3999 bytes
   include/README                                                   1264 bytes
   include/tft_setup.h                                               642 bytes
   lib/README                                                       1054 bytes
-  lib/esp-dsp/.codespellrc                                          115 bytes
-  lib/esp-dsp/.gitignore                                            763 bytes
-  lib/esp-dsp/.gitlab-ci.yml                                      10619 bytes
-  lib/esp-dsp/.pre-commit-config.yaml                               869 bytes
-  lib/esp-dsp/CHANGELOG.md                                         4096 bytes
-  lib/esp-dsp/CMakeLists.txt                                      13813 bytes
-  lib/esp-dsp/CONTRIBUTING.md                                      3329 bytes
-  lib/esp-dsp/Kconfig                                              1460 bytes
-  lib/esp-dsp/LICENSE                                             11358 bytes
-  lib/esp-dsp/README.md                                            5024 bytes
-  lib/esp-dsp/build_all.sh                                         2751 bytes
-  lib/esp-dsp/component.mk                                         3325 bytes
-  lib/esp-dsp/idf_component.yml                                     638 bytes
-  lib/esp-dsp/docs/Doxyfile                                        3974 bytes
-  lib/esp-dsp/docs/build_bm_table.py                               5585 bytes
-  lib/esp-dsp/docs/conf_common.py                                  1168 bytes
-  lib/esp-dsp/docs/esp-dsp-benchmarks_template.rst                  661 bytes
-  lib/esp-dsp/docs/esp_bm_results.csv                             14250 bytes
-  lib/esp-dsp/docs/issue_template.md                               3404 bytes
-  lib/esp-dsp/docs/requirements.txt                                 152 bytes
-  lib/esp-dsp/docs/utils.sh                                         531 bytes
-  lib/esp-dsp/docs/_static/404-page__en.svg                       22431 bytes
-  lib/esp-dsp/docs/_static/esp-dsp_docs_versions.js                 371 bytes
-  lib/esp-dsp/docs/en/conf.py                                       778 bytes
-  lib/esp-dsp/docs/en/esp-dsp-apis.rst                             3072 bytes
-  lib/esp-dsp/docs/en/esp-dsp-applications.rst                      907 bytes
-  lib/esp-dsp/docs/en/esp-dsp-benchmarks.rst                      19080 bytes
-  lib/esp-dsp/docs/en/esp-dsp-examples.rst                         5353 bytes
-  lib/esp-dsp/docs/en/esp-dsp-library.rst                          3329 bytes
-  lib/esp-dsp/docs/en/index.rst                                     798 bytes
-  lib/esp-dsp/modules/common/include/dsp_common.h                  2321 bytes
-  lib/esp-dsp/modules/common/include/dsp_err.h                      752 bytes
-  lib/esp-dsp/modules/common/include/dsp_err_codes.h               1228 bytes
-  lib/esp-dsp/modules/common/include/dsp_platform.h                1002 bytes
-  lib/esp-dsp/modules/common/include/dsp_tests.h                   1410 bytes
-  lib/esp-dsp/modules/common/include/dsp_types.h                    938 bytes
-  lib/esp-dsp/modules/common/include/esp_dsp.h                     1471 bytes
-  lib/esp-dsp/modules/common/include_sim/esp_attr.h                 756 bytes
-  lib/esp-dsp/modules/common/include_sim/esp_err.h                  879 bytes
-  lib/esp-dsp/modules/common/include_sim/esp_log.h                  791 bytes
-  lib/esp-dsp/modules/common/include_sim/sdkconfig.h                 69 bytes
-  lib/esp-dsp/modules/common/misc/aes3_tie_log.c                   5459 bytes
-  lib/esp-dsp/modules/common/misc/dsps_pwroftwo.cpp                 890 bytes
-  lib/esp-dsp/modules/conv/float/dspi_conv_f32_ansi.c              8165 bytes
-  lib/esp-dsp/modules/conv/float/dsps_ccorr_f32_ae32.S             3715 bytes
-  lib/esp-dsp/modules/conv/float/dsps_ccorr_f32_ansi.c             2366 bytes
-  lib/esp-dsp/modules/conv/float/dsps_conv_f32_ae32.S              3716 bytes
-  lib/esp-dsp/modules/conv/float/dsps_conv_f32_ansi.c              2306 bytes
-  lib/esp-dsp/modules/conv/float/dsps_conv_f32_m_ae32.S            1309 bytes
-  lib/esp-dsp/modules/conv/float/dsps_corr_f32_ae32.S              2238 bytes
-  lib/esp-dsp/modules/conv/float/dsps_corr_f32_ansi.c              1314 bytes
-  lib/esp-dsp/modules/conv/include/dspi_conv.h                     1558 bytes
-  lib/esp-dsp/modules/conv/include/dsps_ccorr.h                    2033 bytes
-  lib/esp-dsp/modules/conv/include/dsps_conv.h                     1887 bytes
-  lib/esp-dsp/modules/conv/include/dsps_conv_platform.h             415 bytes
-  lib/esp-dsp/modules/conv/include/dsps_corr.h                     1968 bytes
-  lib/esp-dsp/modules/conv/test/test_dspi_conv_f32_ansi.c          4544 bytes
-  lib/esp-dsp/modules/conv/test/test_dsps_ccorr_f32_ae32.c         2500 bytes
-  lib/esp-dsp/modules/conv/test/test_dsps_ccorr_f32_ansi.c         3512 bytes
-  lib/esp-dsp/modules/conv/test/test_dsps_conv_f32_ae32.c          5077 bytes
-  lib/esp-dsp/modules/conv/test/test_dsps_conv_f32_ansi.c          4943 bytes
-  lib/esp-dsp/modules/conv/test/test_dsps_corr_f32_ae32.c          2490 bytes
-  lib/esp-dsp/modules/conv/test/test_dsps_corr_f32_ansi.c          2393 bytes
-  lib/esp-dsp/modules/dct/float/dsps_dct_f32.c                     3219 bytes
-  lib/esp-dsp/modules/dct/float/dsps_dctiv_f32.c                   3228 bytes
-  lib/esp-dsp/modules/dct/float/dsps_dstiv_f32.c                   3167 bytes
-  lib/esp-dsp/modules/dct/include/dsps_dct.h                       4593 bytes
-  lib/esp-dsp/modules/dct/test/test_dsps_dct_f32.c                 5122 bytes
-  lib/esp-dsp/modules/dotprod/fixed/dspi_dotprod_off_s16_aes3.S    16956 bytes
-  lib/esp-dsp/modules/dotprod/fixed/dspi_dotprod_off_s16_ansi.c     1839 bytes
-  lib/esp-dsp/modules/dotprod/fixed/dspi_dotprod_off_s16_arp4.S     2928 bytes
-  lib/esp-dsp/modules/dotprod/fixed/dspi_dotprod_off_s8_aes3.S    17082 bytes
-  lib/esp-dsp/modules/dotprod/fixed/dspi_dotprod_off_s8_ansi.c     1832 bytes
-  lib/esp-dsp/modules/dotprod/fixed/dspi_dotprod_off_s8_arp4.S     2851 bytes
-  lib/esp-dsp/modules/dotprod/fixed/dspi_dotprod_off_u16_aes3.S    17637 bytes
-  lib/esp-dsp/modules/dotprod/fixed/dspi_dotprod_off_u16_ansi.c     1845 bytes
-  lib/esp-dsp/modules/dotprod/fixed/dspi_dotprod_off_u16_arp4.S     2937 bytes
-  lib/esp-dsp/modules/dotprod/fixed/dspi_dotprod_off_u8_aes3.S    17039 bytes
-  lib/esp-dsp/modules/dotprod/fixed/dspi_dotprod_off_u8_ansi.c     1838 bytes
-  lib/esp-dsp/modules/dotprod/fixed/dspi_dotprod_off_u8_arp4.S     2828 bytes
-  lib/esp-dsp/modules/dotprod/fixed/dspi_dotprod_s16_aes3.S       14933 bytes
-  lib/esp-dsp/modules/dotprod/fixed/dspi_dotprod_s16_ansi.c        1799 bytes
-  lib/esp-dsp/modules/dotprod/fixed/dspi_dotprod_s16_arp4.S        2713 bytes
-  lib/esp-dsp/modules/dotprod/fixed/dspi_dotprod_s8_aes3.S        14880 bytes
-  lib/esp-dsp/modules/dotprod/fixed/dspi_dotprod_s8_ansi.c         1793 bytes
-  lib/esp-dsp/modules/dotprod/fixed/dspi_dotprod_s8_arp4.S         2649 bytes
-  lib/esp-dsp/modules/dotprod/fixed/dspi_dotprod_u16_aes3.S       14668 bytes
-  lib/esp-dsp/modules/dotprod/fixed/dspi_dotprod_u16_ansi.c        1804 bytes
-  lib/esp-dsp/modules/dotprod/fixed/dspi_dotprod_u16_arp4.S        2718 bytes
-  lib/esp-dsp/modules/dotprod/fixed/dspi_dotprod_u8_aes3.S        14763 bytes
-  lib/esp-dsp/modules/dotprod/fixed/dspi_dotprod_u8_ansi.c         1798 bytes
-  lib/esp-dsp/modules/dotprod/fixed/dspi_dotprod_u8_arp4.S         2626 bytes
-  lib/esp-dsp/modules/dotprod/fixed/dsps_dotprod_s16_ae32.S        1893 bytes
-  lib/esp-dsp/modules/dotprod/fixed/dsps_dotprod_s16_ansi.c        1143 bytes
-  lib/esp-dsp/modules/dotprod/fixed/dsps_dotprod_s16_arp4.S        2214 bytes
-  lib/esp-dsp/modules/dotprod/fixed/dsps_dotprod_s16_m_ae32.S      3555 bytes
-  lib/esp-dsp/modules/dotprod/fixed/dsps_dp_s8_aes3.S              1862 bytes
-  lib/esp-dsp/modules/dotprod/fixed/dsps_dp_s8_ansi.c               274 bytes
-  lib/esp-dsp/modules/dotprod/float/dspi_dotprod_f32_ansi.c        1688 bytes
-  lib/esp-dsp/modules/dotprod/float/dspi_dotprod_off_f32_ansi.c     1717 bytes
-  lib/esp-dsp/modules/dotprod/float/dsps_dotprod_f32_ae32.S        1732 bytes
-  lib/esp-dsp/modules/dotprod/float/dsps_dotprod_f32_aes3.S        2242 bytes
-  lib/esp-dsp/modules/dotprod/float/dsps_dotprod_f32_ansi.c         875 bytes
-  lib/esp-dsp/modules/dotprod/float/dsps_dotprod_f32_arp4.S        1926 bytes
-  lib/esp-dsp/modules/dotprod/float/dsps_dotprod_f32_m_ae32.S      1440 bytes
-  lib/esp-dsp/modules/dotprod/float/dsps_dotprode_f32_ae32.S       1719 bytes
-  lib/esp-dsp/modules/dotprod/float/dsps_dotprode_f32_ansi.c        914 bytes
-  lib/esp-dsp/modules/dotprod/float/dsps_dotprode_f32_arp4.S       1942 bytes
-  lib/esp-dsp/modules/dotprod/float/dsps_dotprode_f32_m_ae32.S     1387 bytes
-  lib/esp-dsp/modules/dotprod/include/dspi_dotprod.h               9676 bytes
-  lib/esp-dsp/modules/dotprod/include/dspi_dotprod_platform.h       500 bytes
-  lib/esp-dsp/modules/dotprod/include/dsps_dotprod.h               6023 bytes
-  lib/esp-dsp/modules/dotprod/include/dsps_dotprod_platform.h       906 bytes
-  lib/esp-dsp/modules/dotprod/test/test_dotprod_f32.c              4982 bytes
-  lib/esp-dsp/modules/dotprod/test/test_dotprod_s16.c              6784 bytes
-  lib/esp-dsp/modules/dotprod/test/test_dotprode_f32.c             4907 bytes
-  lib/esp-dsp/modules/dotprod/test/test_dspi_dotprod_f32_ansi.c     2316 bytes
-  lib/esp-dsp/modules/dotprod/test/test_dspi_dotprod_off_f32_ansi.c     2396 bytes
-  lib/esp-dsp/modules/dotprod/test/test_dspi_dotprod_off_s16_aes3.c     4480 bytes
-  lib/esp-dsp/modules/dotprod/test/test_dspi_dotprod_off_s16_ansi.c     2452 bytes
-  lib/esp-dsp/modules/dotprod/test/test_dspi_dotprod_off_s8_aes3.c     5231 bytes
-  lib/esp-dsp/modules/dotprod/test/test_dspi_dotprod_off_s8_ansi.c     2448 bytes
-  lib/esp-dsp/modules/dotprod/test/test_dspi_dotprod_off_u16_aes3.c     4495 bytes
-  lib/esp-dsp/modules/dotprod/test/test_dspi_dotprod_off_u16_ansi.c     2485 bytes
-  lib/esp-dsp/modules/dotprod/test/test_dspi_dotprod_off_u8_aes3.c     5246 bytes
-  lib/esp-dsp/modules/dotprod/test/test_dspi_dotprod_off_u8_ansi.c     2461 bytes
-  lib/esp-dsp/modules/dotprod/test/test_dspi_dotprod_s16_aes3.c     4332 bytes
-  lib/esp-dsp/modules/dotprod/test/test_dspi_dotprod_s16_ansi.c     2371 bytes
-  lib/esp-dsp/modules/dotprod/test/test_dspi_dotprod_s8_aes3.c     5051 bytes
-  lib/esp-dsp/modules/dotprod/test/test_dspi_dotprod_s8_ansi.c     2327 bytes
-  lib/esp-dsp/modules/dotprod/test/test_dspi_dotprod_u16_aes3.c     4348 bytes
-  lib/esp-dsp/modules/dotprod/test/test_dspi_dotprod_u16_ansi.c     2383 bytes
-  lib/esp-dsp/modules/dotprod/test/test_dspi_dotprod_u8_aes3.c     5068 bytes
-  lib/esp-dsp/modules/dotprod/test/test_dspi_dotprod_u8_ansi.c     2339 bytes
-  lib/esp-dsp/modules/dotprod/test/test_dsps_dp_s8_aexx.c          2724 bytes
-  lib/esp-dsp/modules/dotprod/test/test_dsps_dp_s8_ansi.c          2483 bytes
-  lib/esp-dsp/modules/fft/fixed/dsps_fft2r_sc16_ae32.S             6273 bytes
-  lib/esp-dsp/modules/fft/fixed/dsps_fft2r_sc16_aes3.S             5878 bytes
-  lib/esp-dsp/modules/fft/fixed/dsps_fft2r_sc16_ansi.c             9426 bytes
-  lib/esp-dsp/modules/fft/fixed/dsps_fft2r_sc16_arp4.S             4483 bytes
-  lib/esp-dsp/modules/fft/float/dsps_bit_rev_lookup_fc32_aes3.S     1699 bytes
-  lib/esp-dsp/modules/fft/float/dsps_fft2r_bitrev_tables_fc32.c    55509 bytes
-  lib/esp-dsp/modules/fft/float/dsps_fft2r_fc32_ae32.c             3893 bytes
-  lib/esp-dsp/modules/fft/float/dsps_fft2r_fc32_ae32_.S            3678 bytes
-  lib/esp-dsp/modules/fft/float/dsps_fft2r_fc32_aes3_.S            3655 bytes
-  lib/esp-dsp/modules/fft/float/dsps_fft2r_fc32_ansi.c            10335 bytes
-  lib/esp-dsp/modules/fft/float/dsps_fft2r_fc32_arp4.S             3118 bytes
-  lib/esp-dsp/modules/fft/float/dsps_fft4r_bitrev_tables_fc32.c    38087 bytes
-  lib/esp-dsp/modules/fft/float/dsps_fft4r_fc32_ae32.c             5978 bytes
-  lib/esp-dsp/modules/fft/float/dsps_fft4r_fc32_ae32_.S            7631 bytes
-  lib/esp-dsp/modules/fft/float/dsps_fft4r_fc32_aes3_.S            7652 bytes
-  lib/esp-dsp/modules/fft/float/dsps_fft4r_fc32_ansi.c            10216 bytes
-  lib/esp-dsp/modules/fft/float/dsps_fft4r_fc32_arp4.S             6414 bytes
-  lib/esp-dsp/modules/fft/include/dsps_fft2r.h                     9572 bytes
-  lib/esp-dsp/modules/fft/include/dsps_fft2r_platform.h             947 bytes
-  lib/esp-dsp/modules/fft/include/dsps_fft4r.h                     7462 bytes
-  lib/esp-dsp/modules/fft/include/dsps_fft4r_platform.h            1191 bytes
-  lib/esp-dsp/modules/fft/include/dsps_fft_tables.h                2909 bytes
-  lib/esp-dsp/modules/fft/test/test_dsps_fft2r_fc32_ae32.c         4875 bytes
-  lib/esp-dsp/modules/fft/test/test_dsps_fft2r_fc32_ansi.c         3849 bytes
-  lib/esp-dsp/modules/fft/test/test_dsps_fft2r_sc16_ae32.c         6604 bytes
-  lib/esp-dsp/modules/fft/test/test_dsps_fft2r_sc16_ansi.c         4270 bytes
-  lib/esp-dsp/modules/fft/test/test_dsps_fft4r_fc32_ae32.c         5779 bytes
-  lib/esp-dsp/modules/fft/test/test_dsps_fft4r_fc32_ansi.c         6848 bytes
-  lib/esp-dsp/modules/fft/test_sim/Makefile                        1771 bytes
-  lib/esp-dsp/modules/fft/test_sim/main.c                           218 bytes
-  lib/esp-dsp/modules/fft/test_sim/test_fft2r.c                    1931 bytes
-  lib/esp-dsp/modules/fir/fixed/dsps_fir_s16_m_ae32.S              3489 bytes
-  lib/esp-dsp/modules/fir/fixed/dsps_fird_init_s16.c               5299 bytes
-  lib/esp-dsp/modules/fir/fixed/dsps_fird_s16_ae32.S               6600 bytes
-  lib/esp-dsp/modules/fir/fixed/dsps_fird_s16_aes3.S              72710 bytes
-  lib/esp-dsp/modules/fir/fixed/dsps_fird_s16_ansi.c               1604 bytes
-  lib/esp-dsp/modules/fir/fixed/dsps_fird_s16_arp4.S               4673 bytes
-  lib/esp-dsp/modules/fir/fixed/dsps_firmr_init_s16.c              1854 bytes
-  lib/esp-dsp/modules/fir/fixed/dsps_firmr_s16_ansi.c              1640 bytes
-  lib/esp-dsp/modules/fir/float/dsps_fir_f32_ae32.S                2795 bytes
-  lib/esp-dsp/modules/fir/float/dsps_fir_f32_aes3.S                7701 bytes
-  lib/esp-dsp/modules/fir/float/dsps_fir_f32_ansi.c                1242 bytes
-  lib/esp-dsp/modules/fir/float/dsps_fir_init_f32.c                1963 bytes
-  lib/esp-dsp/modules/fir/float/dsps_fird_f32_ae32.S               2931 bytes
-  lib/esp-dsp/modules/fir/float/dsps_fird_f32_aes3.S               8708 bytes
-  lib/esp-dsp/modules/fir/float/dsps_fird_f32_ansi.c               1320 bytes
-  lib/esp-dsp/modules/fir/float/dsps_fird_f32_arp4.S               2983 bytes
-  lib/esp-dsp/modules/fir/float/dsps_fird_init_f32.c               1469 bytes
-  lib/esp-dsp/modules/fir/float/dsps_firmr_f32_ansi.c              1102 bytes
-  lib/esp-dsp/modules/fir/float/dsps_firmr_init_f32.c              1557 bytes
-  lib/esp-dsp/modules/fir/include/dsps_fir.h                      14480 bytes
-  lib/esp-dsp/modules/fir/include/dsps_fir_platform.h              1033 bytes
-  lib/esp-dsp/modules/fir/include/dsps_resampler.h                 5099 bytes
-  lib/esp-dsp/modules/fir/resampler/dsps_resampler_mr.c            2784 bytes
-  lib/esp-dsp/modules/fir/resampler/dsps_resampler_ph.c            2057 bytes
-  lib/esp-dsp/modules/fir/test/test_dsps_fir_f32_ae32.c            3697 bytes
-  lib/esp-dsp/modules/fir/test/test_dsps_fir_f32_ansi.c            3312 bytes
-  lib/esp-dsp/modules/fir/test/test_dsps_fird_f32_ae32.c           3485 bytes
-  lib/esp-dsp/modules/fir/test/test_dsps_fird_f32_ansi.c           2878 bytes
-  lib/esp-dsp/modules/fir/test/test_dsps_fird_s16_ae32.c          13508 bytes
-  lib/esp-dsp/modules/fir/test/test_dsps_fird_s16_ansi.c           9383 bytes
-  lib/esp-dsp/modules/fir/test/test_dsps_firmr_f32_ansi.c          2631 bytes
-  lib/esp-dsp/modules/fir/test/test_dsps_firmr_s16_ansi.c          9230 bytes
-  lib/esp-dsp/modules/fir/test/test_dsps_resampler_mr_f32.c        2253 bytes
-  lib/esp-dsp/modules/fir/test/test_dsps_resampler_ph_f32.c        3325 bytes
-  lib/esp-dsp/modules/fir/test_sim/Makefile                        1577 bytes
-  lib/esp-dsp/modules/fir/test_sim/main.c                           175 bytes
-  lib/esp-dsp/modules/fir/test_sim/test_fir.c                       993 bytes
-  lib/esp-dsp/modules/iir/biquad/dsps_biquad_f32_ae32.S            2309 bytes
-  lib/esp-dsp/modules/iir/biquad/dsps_biquad_f32_aes3.S            2417 bytes
-  lib/esp-dsp/modules/iir/biquad/dsps_biquad_f32_ansi.c             984 bytes
-  lib/esp-dsp/modules/iir/biquad/dsps_biquad_f32_arp4.S            2625 bytes
-  lib/esp-dsp/modules/iir/biquad/dsps_biquad_gen_f32.c             7000 bytes
-  lib/esp-dsp/modules/iir/biquad/dsps_biquad_sf32_ae32.S           2814 bytes
-  lib/esp-dsp/modules/iir/biquad/dsps_biquad_sf32_ansi.c           1184 bytes
-  lib/esp-dsp/modules/iir/biquad/dsps_biquad_sf32_arp4.S           3677 bytes
-  lib/esp-dsp/modules/iir/include/dsps_biquad.h                    3660 bytes
-  lib/esp-dsp/modules/iir/include/dsps_biquad_gen.h                7349 bytes
-  lib/esp-dsp/modules/iir/include/dsps_biquad_platform.h            724 bytes
-  lib/esp-dsp/modules/iir/test/test_bq_f32_ae32.c                  3210 bytes
-  lib/esp-dsp/modules/iir/test/test_bq_f32_ansi.c                  2134 bytes
-  lib/esp-dsp/modules/iir/test/test_bq_sf32_ae32.c                 3269 bytes
-  lib/esp-dsp/modules/iir/test/test_bq_sf32_ansi.c                 3192 bytes
-  lib/esp-dsp/modules/iir/test_sim/Makefile                        1560 bytes
-  lib/esp-dsp/modules/iir/test_sim/main.c                           189 bytes
-  lib/esp-dsp/modules/iir/test_sim/test_iir_biquad.c               1462 bytes
-  lib/esp-dsp/modules/kalman/ekf/CMakeLists.txt                     104 bytes
-  lib/esp-dsp/modules/kalman/ekf/common/ekf.cpp                   12147 bytes
-  lib/esp-dsp/modules/kalman/ekf/include/ekf.h                     6792 bytes
-  lib/esp-dsp/modules/kalman/ekf_imu13states/ekf_imu13states.cpp     9241 bytes
-  lib/esp-dsp/modules/kalman/ekf_imu13states/docs/README.md        2649 bytes
-  lib/esp-dsp/modules/kalman/ekf_imu13states/include/ekf_imu13states.h     3810 bytes
-  lib/esp-dsp/modules/kalman/ekf_imu13states/test/test_ekf_imu13states.cpp     2643 bytes
-  lib/esp-dsp/modules/math/add/fixed/dsps_add_s16_ae32.S           2494 bytes
-  lib/esp-dsp/modules/math/add/fixed/dsps_add_s16_aes3.S           3232 bytes
-  lib/esp-dsp/modules/math/add/fixed/dsps_add_s16_ansi.c            717 bytes
-  lib/esp-dsp/modules/math/add/fixed/dsps_add_s8_aes3.S            2962 bytes
-  ... (220 additional files omitted from tree)
+  src/idf_component.yml                                              29 bytes
+  src/control/AdcDmaSampler.h                                      7732 bytes
+  src/control/Config.h                                             3178 bytes
+  src/control/InputManager.h                                      18388 bytes
+  src/control/MidiHandler.h                                       12308 bytes
+  src/control/MidiRouter.h                                         4740 bytes
+  src/control/PedalManager.h                                      23212 bytes
+  src/core/RoutingConfig.h                                         9719 bytes
+  src/core/SpinlockGuard.h                                          904 bytes
+  src/core/SystemActions.h                                        19077 bytes
+  src/core/SystemBootloader.h                                      7932 bytes
+  src/core/SystemState.cpp                                         7467 bytes
+  src/core/SystemState.h                                           7971 bytes
+  src/core/main.cpp                                                9565 bytes
+  src/dsp/AudioBufferManager.h                                     4560 bytes
+  src/dsp/AudioPipeline.h                                         25977 bytes
+  src/dsp/AudioTask.h                                              6459 bytes
+  src/dsp/DSPEngine.h                                             12531 bytes
+  src/dsp/LUTManager.h                                             5379 bytes
+  src/dsp/LUTTask.h                                                2525 bytes
+  src/dsp/effects/FX_Capo.h                                         305 bytes
+  src/dsp/effects/FX_Chorus.h                                       573 bytes
+  src/dsp/effects/FX_Feedback.h                                    3038 bytes
+  src/dsp/effects/FX_Freeze.h                                      2732 bytes
+  src/dsp/effects/FX_Harmony.h                                      228 bytes
+  src/dsp/effects/FX_Pad.h                                         1461 bytes
+  src/dsp/effects/FX_Swell.h                                        560 bytes
+  src/dsp/effects/FX_Synth.h                                       1184 bytes
+  src/dsp/effects/FX_Vibrato.h                                      582 bytes
+  src/dsp/effects/FX_Whammy.h                                       269 bytes
+  src/dsp/effects/MonoPolyTracker.h                               19415 bytes
+  src/hardware/BluetoothManager.h                                 27410 bytes
+  src/hardware/BoardHAL.h                                          9028 bytes
+  src/hardware/I2SManager.h                                        3907 bytes
+  src/hardware/PowerManager.h                                      3638 bytes
+  src/hardware/USBMscManager.h                                    11760 bytes
+  src/system/DisplayManager.h                                     23982 bytes
+  src/system/FirmwareManager.h                                    11811 bytes
+  src/system/SerialMonitor.h                                       5724 bytes
+  src/system/SettingsManager.h                                     3547 bytes
+  src/system/StressTester.h                                        8374 bytes
+  src/system/TelemetryManager.h                                    4241 bytes
 ```
 
-## Source & Config Snapshot (15/323 files, mode=sliced)
+## Source & Config Snapshot (15/50 files, mode=sliced)
 ### `platformio.ini` (3999 bytes, 145 lines)
 ```ini
     1: [platformio]
@@ -426,7 +234,7 @@ c996d09 bug_red
   145: extra_scripts = pre:scripts/pio_version.py
 ```
 
-### `README.md` (4922 bytes, 51 lines)
+### `README.md` (4923 bytes, 51 lines)
 ```markdown
     1: # MultiFX — ESP32-S3 Real-Time Guitar Multi-Effects Processor
     2: 
@@ -473,7 +281,7 @@ c996d09 bug_red
    43: ---
    44: 
    45: ## Firmware Version & Automation Layers
-   46: - **Firmware Release Stamp (`VERSION.txt`):** Canonical SemVer string (`1.0.9`, injected as `-D FW_VERSION` at build time via `scripts/pio_version.py` and auto-bumped on commit via `.githooks/pre-commit` + `scripts/bump_version.py`).
+   46: - **Firmware Release Stamp (`VERSION.txt`):** Canonical SemVer string (`1.0.10`, injected as `-D FW_VERSION` at build time via `scripts/pio_version.py` and auto-bumped on commit via `.githooks/pre-commit` + `scripts/bump_version.py`).
    47: - **Layer 1 — Build, Logged USB-Serial Upload & USB-MSC OTA Deploy (`scripts/upload_fw.sh`, `scripts/deploy_ota.sh`, `.vscode/tasks.json`):** Uploads via USB-Serial (`logs/upload/latest.log`, optional `--monitor` -> `logs/monitor/latest.log`) or stages `firmware.bin <= 4 MB` onto the `ffat` USB MSC drive (`logs/deploy_ota/latest.log`), preserving `nvs`.
    48: - **Layer 2 — Zero-Hardware Build & Static Gate (`scripts/verify_build.sh`):** Verifies `VERSION.txt` sync, Python/Bash syntax, `pio run -e lilygo-t-display-s3`, `compile_commands.json`, and `cppcheck` on `src/`.
    49: - **Layer 3 — Host-Native DSP & MIDI Unit Tests (`pio test -e native`, `test/test_native/test_main.cpp`):** Runs pitch LUT, battery curve, MIDI CC routing, ring-buffer wrap, and `NaN`/`Inf` safety checks natively on macOS.
@@ -600,50 +408,54 @@ c996d09 bug_red
    89: - **Zero-Hallucination Quote Rule:** Any finding whose quoted snippet does not appear verbatim in the cited file is invalid and MUST be dropped before Stage 5 / final reporting.
 ```
 
-### `CHANGELOG.md` (2618 bytes, 42 lines)
+### `CHANGELOG.md` (2801 bytes, 46 lines)
 ```markdown
     1: # MultiFX Firmware — Changelog
     2: 
-    3: ## [1.0.9] — 2026-12-26
+    3: ## [1.0.10] — 2026-12-27
     4: ### Changed
-    5: - Automated pre-commit firmware bump covering `AI_SNAPSHOT.md`, `src/control/AdcDmaSampler.h`, `src/control/Config.h`, `src/control/InputManager.h`, `src/control/PedalManager.h`, `src/core/SystemActions.h` (+2 more).
+    5: - Automated pre-commit firmware bump covering `.vscode/settings.json`, `AI_SNAPSHOT.md`, `src/control/Config.h`, `src/control/PedalManager.h`.
     6: 
-    7: ## [1.0.8] — 2026-12-26
+    7: ## [1.0.9] — 2026-12-26
     8: ### Changed
     9: - Automated pre-commit firmware bump covering `AI_SNAPSHOT.md`, `src/control/AdcDmaSampler.h`, `src/control/Config.h`, `src/control/InputManager.h`, `src/control/PedalManager.h`, `src/core/SystemActions.h` (+2 more).
    10: 
-   11: ## [1.0.7] — 2026-12-17
+   11: ## [1.0.8] — 2026-12-26
    12: ### Changed
-   13: - Automated pre-commit firmware bump covering `AGENTS.md`, `AI_SNAPSHOT.md`, `AUDIT_RULES.md`, `CLAUDE.md`, `GEMINI.md`, `HARDWARE_REF.md` (+4 more).
+   13: - Automated pre-commit firmware bump covering `AI_SNAPSHOT.md`, `src/control/AdcDmaSampler.h`, `src/control/Config.h`, `src/control/InputManager.h`, `src/control/PedalManager.h`, `src/core/SystemActions.h` (+2 more).
    14: 
-   15: ## [1.0.6] — 2026-12-15
+   15: ## [1.0.7] — 2026-12-17
    16: ### Changed
-   17: - Automated pre-commit firmware bump covering `AI_SNAPSHOT.md`, `scripts/__pycache__/bump_version.cpython-314.pyc`, `scripts/__pycache__/hil_soak_test.cpython-314.pyc`, `scripts/__pycache__/pio_version.cpython-314.pyc`, `scripts/__pycache__/verify_kicad_pinmap.cpython-314.pyc`.
+   17: - Automated pre-commit firmware bump covering `AGENTS.md`, `AI_SNAPSHOT.md`, `AUDIT_RULES.md`, `CLAUDE.md`, `GEMINI.md`, `HARDWARE_REF.md` (+4 more).
    18: 
-   19: ## [1.0.5] — 2026-12-14
+   19: ## [1.0.6] — 2026-12-15
    20: ### Changed
-   21: - Automated pre-commit firmware bump covering `AI_SNAPSHOT.md`.
+   21: - Automated pre-commit firmware bump covering `AI_SNAPSHOT.md`, `scripts/__pycache__/bump_version.cpython-314.pyc`, `scripts/__pycache__/hil_soak_test.cpython-314.pyc`, `scripts/__pycache__/pio_version.cpython-314.pyc`, `scripts/__pycache__/verify_kicad_pinmap.cpython-314.pyc`.
    22: 
-   23: ## [1.0.4] — 2026-12-14
+   23: ## [1.0.5] — 2026-12-14
    24: ### Changed
-   25: - Automated pre-commit firmware bump covering `.gitignore`, `build.log`.
+   25: - Automated pre-commit firmware bump covering `AI_SNAPSHOT.md`.
    26: 
-   27: ## [1.0.3] — 2026-12-13
+   27: ## [1.0.4] — 2026-12-14
    28: ### Changed
-   29: - Automated pre-commit firmware bump covering `AUDIT_RULES.md`, `HARDWARE_REF.md`, `build.log`, `src/core/SystemActions.h`, `src/core/SystemBootloader.h`, `src/core/SystemState.cpp` (+7 more).
+   29: - Automated pre-commit firmware bump covering `.gitignore`, `build.log`.
    30: 
-   31: ## [1.0.2] — 2026-12-13
+   31: ## [1.0.3] — 2026-12-13
    32: ### Changed
-   33: - Automated pre-commit firmware bump covering `build.log`, `src/control/MidiHandler.h`, `src/control/MidiRouter.h`, `src/core/SystemActions.h`, `src/core/SystemBootloader.h`, `src/core/SystemState.cpp` (+11 more).
+   33: - Automated pre-commit firmware bump covering `AUDIT_RULES.md`, `HARDWARE_REF.md`, `build.log`, `src/core/SystemActions.h`, `src/core/SystemBootloader.h`, `src/core/SystemState.cpp` (+7 more).
    34: 
-   35: ## [1.0.1] — 2026-12-11
+   35: ## [1.0.2] — 2026-12-13
    36: ### Changed
-   37: - Automated pre-commit firmware bump covering `.gitignore`, `.vscode/tasks.json`, `logs/verify_build/verify_build_20261211_184624.log`, `platformio.ini`, `scripts/__pycache__/bump_version.cpython-314.pyc`, `scripts/__pycache__/hil_soak_test.cpython-314.pyc` (+25 more).
+   37: - Automated pre-commit firmware bump covering `build.log`, `src/control/MidiHandler.h`, `src/control/MidiRouter.h`, `src/core/SystemActions.h`, `src/core/SystemBootloader.h`, `src/core/SystemState.cpp` (+11 more).
    38: 
-   39: ## [1.0.0] — 2026-12-11
-   40: ### Added
-   41: - Canonical `VERSION.txt` release tracking (`-D FW_VERSION` via `scripts/pio_version.py`) and `.githooks/pre-commit` auto-versioning.
-   42: - Five-layer automation suite: USB-MSC OTA deployment (`scripts/deploy_ota.sh`), zero-hardware build/static gate (`scripts/verify_build.sh`), host-native C++ DSP/MIDI unit tests (`test/test_native/test_main.cpp`), HIL USB-MIDI soak & core-dump decoder (`scripts/hil_soak_test.py`, `scripts/decode_coredump.sh`), and KiCad-to-firmware pinout verifier (`scripts/verify_kicad_pinmap.py`).
+   39: ## [1.0.1] — 2026-12-11
+   40: ### Changed
+   41: - Automated pre-commit firmware bump covering `.gitignore`, `.vscode/tasks.json`, `logs/verify_build/verify_build_20261211_184624.log`, `platformio.ini`, `scripts/__pycache__/bump_version.cpython-314.pyc`, `scripts/__pycache__/hil_soak_test.cpython-314.pyc` (+25 more).
+   42: 
+   43: ## [1.0.0] — 2026-12-11
+   44: ### Added
+   45: - Canonical `VERSION.txt` release tracking (`-D FW_VERSION` via `scripts/pio_version.py`) and `.githooks/pre-commit` auto-versioning.
+   46: - Five-layer automation suite: USB-MSC OTA deployment (`scripts/deploy_ota.sh`), zero-hardware build/static gate (`scripts/verify_build.sh`), host-native C++ DSP/MIDI unit tests (`test/test_native/test_main.cpp`), HIL USB-MIDI soak & core-dump decoder (`scripts/hil_soak_test.py`, `scripts/decode_coredump.sh`), and KiCad-to-firmware pinout verifier (`scripts/verify_kicad_pinmap.py`).
 ```
 
 ### `CLAUDE.md` (1198 bytes, 16 lines)
@@ -806,568 +618,1119 @@ c996d09 bug_red
    81:   - Raw SPI Flash erase/write (`ffat` MSC sectors, OTA `Update.write`) disables XIP cache across **both** cores; `AudioDSPTask` and `LUTUpdateTask` MUST be parked (`dsp_ack_parked && lut_ack_parked`) beforehand.
 ```
 
-### `compile_commands.json` (21209304 bytes — skipped, exceeds `--max-kb` limit)
-
-### `include/tft_setup.h` (642 bytes, 36 lines)
+### `src/control/AdcDmaSampler.h` (7732 bytes, 267 lines)
 ```cpp
     1: #pragma once
     2: 
-    3: // --- T-Display-S3 Parallel 8-Bit Configuration ---
-    4: #define ST7789_DRIVER
-    5: #define INIT_SEQUENCE_3
-    6: #define CGRAM_OFFSET
-    7: #define TFT_RGB_ORDER TFT_BGR
-    8: #define TFT_INVERSION_ON
-    9: #define TFT_PARALLEL_8_BIT
-   10: 
-   11: #define TFT_WIDTH  170
-   12: #define TFT_HEIGHT 320
-   13: 
-   14: #define TFT_CS   6
-   15: #define TFT_DC   7
-   16: #define TFT_RST  5
-   17: #define TFT_WR   8
-   18: #define TFT_RD   9
-   19: 
-   20: #define TFT_D0   39
-   21: #define TFT_D1   40
-   22: #define TFT_D2   41
-   23: #define TFT_D3   42
-   24: #define TFT_D4   45
-   25: #define TFT_D5   46
-   26: #define TFT_D6   47
-   27: #define TFT_D7   48
-   28: 
-   29: //#define TFT_BL   38
-   30: //#define TFT_BACKLIGHT_ON 1
-   31: 
-   32: #undef TFT_BL
-   33: #define TFT_BL 38
-   34: 
-   35: #define LOAD_GLCD
-   36: #define LOAD_FONT2
-```
-
-### `lib/esp-dsp/CHANGELOG.md` (4096 bytes, 193 lines)
-```markdown
-    1: # Esp-dsp Changelog
-    2: 
-    3: All notable changes to this project will be documented in this file.
-    4: 
-    5: The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-    6: and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-    7: 
-    8: ## [1.8.2] 2026-05-11
-    9: ### Fixed
-   10: - Row dot product calculation for int8
-   11: 
-   12: ## [1.8.1] 2026-04-19
-   13: ### Added
-   14: - Row dot product calculation for int8
-   15: - Matrix with int8 vector multiplication
-   16: 
-   17: 
-   18: ## [1.8.0] 2026-04-07
-   19: ### Added
-   20: - Support for esp32s31
-   21: 
-   22: ## [1.7.1] 2026-03-06
-   23: ### Added
-   24: - Spell check
-   25: 
-   26: ### Fixed
-   27: - Fix for build EKF with IDF 6.0
-   28: - Update ranges in tests to pass for target linux
-   29: - Bugfix fird f32 for esp32s3
-   30: 
-   31: ## [1.7.0] 2025-06-15
-   32: ### Added
-   33: - Multirate FIR filter
-   34: - Resampler based on Multirate FIR  
-   35: 
-   36: ## [1.6.3] 2025-05-19
-   37: ### Fixed
-   38: - FFT2R test case typo
-   39: - IIR filter remove legacy a++
-   40: 
-   41: 
-   42: ## [1.6.2] 2025-04-28
-   43: ### Fixed
-   44: - FFT2R output buffer overrun is fixed
-   45: 
-   46: ## [1.6.1] 2025-04-17
-   47: ### Changed
-   48: - The fft4r added function with the same name as for esp32 to be compatible with precompiled libraries
-   49: 
-   50: ## [1.6.0] 2025-04-16
-   51: ### Added
-   52: - IIR filter for stereo data processing
-   53: - Add DCT-IV and DST-IV 
-   54: 
-   55: ### Changed
-   56: - Improvements for FFT2R and FFT4R for esp32 and esp32s3
-   57: - Update 3D graphics applications for M5Stack Core S3 board  
-   58: - Bugfix for SNR calculation: free array in case of error 
-   59: - Bugfix for determinant calculation in mat.cpp 
-   60: - Bugfix esp32s3 sub/mul s8/s16
-   61: - Bugfix - definition in fft4_fc32 for esp32p4
-   62: - Bugfix for IIR esp32p4
-   63: 
-   64: ### Removed
-   65: 
-   66: ## [1.5.2] 2024-08-16
-   67: 
-   68: ### Changed
-   69: - Add esp32p4 chip to chip list into main readme
-   70: 
-   71: ### Added
-   72: - CI test build for Clang
-   73: 
-   74: ### Removed
-   75: 
-   76: ## [1.5.1]  2024-08-2
-   77: 
-   78: ### Added
-   79: - Added support for esp32p4 chip
-   80: 
-   81: ## [1.4.14] 2024-07-31
-   82: 
-   83: ### Added
-   84: - 2D convolution added
-   85: 
-   86: ## [1.4.13] 2024-05-08
-   87: 
-   88: ### Added
-   89: - ci: add tests for IDF release 5.3
-   90: 
-   91: ## [1.4.12] 2024-03-21
-   92: 
-   93: ### Added
-   94: - ci: add pre-commit hooks
-   95: 
-   96: ### Changed
-   97: - dock: list of supported targets updated 
-   98: 
-   99: ## [1.4.11] 2024-02-21
-  100: 
-  101: ### Added
-  102: - Fixed point functions mul/add/sub for esp32 and esp32s3
-  103: 
-  104: ## [1.4.10] 2023-11-30
-  105: 
-  106: ### Added
-  107: - Demo application for ESP32-S3-BOX-Lite Board
-  108: 
-  109: ## [1.4.9] 2023-11-09
-  110: 
-  111: ### Added
-  112: - New methods for Mat class to support sub-matrix operations
-  113: 
-  114: ## [1.4.8] 2023-10-16
-  115: 
-  116: ### Added
-  117: - Audio amplifier application for the esp32-LyraT board
-  ... (13 middle lines omitted in --sliced mode) ...
-  131: - In dsps_fird_f32() function the coefficients order changed to backward order
-  132: 
-  133: ## [1.4.5] 2023-07-11
-  134: 
-  135: ### Added
-  136: - Application for Azure IoT board
-  137: - Add Esp32-LyraT board application 
-  138: 
-  139: ## [1.4.4] 2023-07-03
-  140: 
-  141: ### Changed
-  142: - Update documentation build
-  143: 
-  144: ## [1.4.1] 2023-06-30
-  145: 
-  146: ### Fixed
-  147: - Add Bi-Quad for esp32s3 into common CMakeLists.txt 
-  148: 
-  149: 
-  150: ## [1.4.0] 2023-03-29
-  151: 
-  152: ### Added
-  153: - Complex signal generator dsps_cplx_gen()
-  154: - FIR f32 filter optimized for esp32s3
-  155: - Memcpy and Memset optimized for esp32s3
-  156: 
-  157: ### Fixed
-  158: - Fix in tests to pass
-  159: - Minimum coefficient length for fird_s16
-  160: - Include malloc.h into dsps_fft4r_fc32_ansi.c
-  161: - Fix for calculation length for dsps_corr_f32_axxx
-  162: 
-  163: ### Changed
-  164: 
-  165: ### Removed
-  166: 
-  167: ## [1.3.0] 2023-03-10
-  168: 
-  169: ### Added
-  170: 
-  171: - Fixed point FIR filter with decimation
-  172: - Update tag to 1.2.1 for component manager
-  173: - Extend dsp_power_of_two() to 32-bit value 
-  174: 
-  175: ### Fixed
-  176: 
-  177: - add various links to idf_component.yml, exclude unnecessary files
-  178: - cmake: update component CMakeLists.txt file syntax to IDF v4.x+
-  179: - docs: move instructions for contributors into CONTRIBUTING.md
-  180: - docs: update README.md to use IDF component manager for installation
-  181: - drop IDF v4.0 and v4.1 support, add a CI build with IDF release/v5.0
-  182: - examples: remove GNU Make instructions from README files
-  183: - examples: allow examples to be installed from the component manager
-  184: - Fix for fft_cplx2reC_f32 function
-  185: - Wno-format-fix related errors
-  186: - Wrong path for extra component directory
-  187: 
-  188: ### Changed
-  189: 
-  190: ### Removed
-  191: 
-  192: ## [1.2.0] 2022-09-22
-  193: 
-```
-
-### `lib/esp-dsp/CONTRIBUTING.md` (3329 bytes, 70 lines)
-```markdown
-    1: # Contributing
-    2: 
-    3: Contributions to ESP-DSP project in the form of pull requests, bug reports, and feature requests are welcome!
-    4: 
-    5: This document covers various topics related to contributions to the ESP-DSP projects. Please read it if you plan to submit a PR!
+    3: #include <Arduino.h>
+    4: #include <string.h>
+    5: #include "Config.h"
     6: 
-    7: ## CLA
+    7: #if USE_ESP32S3_ADC_DMA
     8: 
-    9: We require accepting the contributor's license agreement for all pull requests. When opening a pull request the first time you will be prompted to sign the CLA by the [CLA Assistant](https://cla-assistant.io/) service.
+    9: #include <esp_idf_version.h>
    10: 
-   11: ## Large-scale Changes
-   12: 
-   13: If you'd like to propose a change to the existing APIs or a large-scale refactoring of the implementation, we recommend opening an issue first to discuss this.
-   14: 
-   15: ## Pre-commit hooks
-   16: 
-   17: ESP-DSP project uses [pre-commit hooks](https://pre-commit.com/) to perform code formatting and other checks when you run `git commit`.
-   18: 
-   19: To install pre-commit hooks, run `pip install pre-commit && pre-commit install`. 
-   20: 
-   21: ## Updating the Benchmarks Table
-   22: 
-   23: The benchmarks table [esp-dsp-benchmarks.rst](docs/esp-dsp-benchmarks.rst) contains benchmarks for ESP32 and ESP32-S3 CPUs. The benchmarks are collected with compiler optimizations for speed (-Os) and for size (-O2). This table may need to be updated if you have changed the implementations of some of the functions.
-   24: 
-   25: To build this table:
-   26: 
-   27: - Build the test application in the `test_app` directory.
-   28: - Run "DSP Benchmarks data" test and copy the output into the CSV file [docs/esp_bm_results.csv](docs/esp_bm_results.csv).
-   29: - Run the [docs/build_bm_table.py](docs/build_bm_table.py) script to update the benchmarks table [esp-dsp-benchmarks.rst](docs/esp-dsp-benchmarks.rst).
-   30: 
-   31: If you have added new functions, modify the [benchmarks test](test/test_dsp.c) to call these new functions.
-   32: 
-   33: ## Supported IDF Versions
-   34: 
-   35: The component is expected to be usable with multiple supported IDF versions. You can find the list in the [CI workflow file](.gitlab-ci.yml).
-   36: 
-   37: Note that for compatibility reasons, the component has to support the legacy GNU Make build system which was present up until ESP-IDF v5.0. Remember to add or update `component.mk` and `Makefile` files when adding or changing examples. GNU Make support can be removed from ESP-DSP when IDF v4.4 maintenance period expires.
-   38: 
-   39: ## Releasing a new version
-   40: 
-   41: Maintainers should follow the steps below to release a new version of ESP-DSP component. Assuming the new version is `vX.Y.Z`:
-   42: 
-   43: 1. Ensure you are on the latest `master` branch, then create a new branch:
-   44:    ```bash
-   45:    git checkout master
-   46:    git pull --ff-only origin master
-   47:    git checkout -b update_version_vX.Y.Z
-   48:    ```
-   49: 1. Update the version in [idf_component.yml](idf_component.yml):
-   50:    ```yml
-   51:    version: "X.Y.Z"
-   52:    ```
-   53: 1. Commit the changes:
-   54:    ```bash
-   55:    git add idf_component.yml
-   56:    git commit -s -m "version: update to vX.Y.Z"
-   57:    ```
-   58: 1. Create the new tag:
-   59:    ```bash
-   60:    git tag -s -a -m "vX.Y.Z" vX.Y.Z
-   61:    ```
-   62: 1. Push the tag and the branch to the internal repository:
-   63:    ```bash
-   64:    git push origin update_version_vX.Y.Z
-   65:    git push origin vX.Y.Z
-   66:    ```
-   67: 1. Create the merge request, get it reviewed and merged.
-   68: 1. CI will automatically push the tag to Github and will upload the new version to the IDF Component Registry.
-   69: 1. Go to https://github.com/espressif/esp-dsp/releases and create a release from the tag vX.Y.Z.
-   70: 1. Write the release notes and publish the release.
-```
-
-### `lib/esp-dsp/README.md` (5024 bytes, 82 lines)
-```markdown
-    1: [![Component Registry](https://components.espressif.com/components/espressif/esp-dsp/badge.svg)](https://components.espressif.com/components/espressif/esp-dsp)
-    2: 
-    3: # Espressif DSP Library
-    4: 
-    5: ESP-DSP is the official DSP library for all Espressif chips. The library contains optimized functions for [ESP32](https://espressif.com/en/products/hardware/esp32/overview), [ESP32-S3](https://espressif.com/en/products/hardware/esp32s3/overview) and [ESP32P4](https://www.espressif.com/en/products/socs/esp32-p4) chips. 
-    6: 
-    7: ## Overview
-    8: 
-    9: ESP-DSP is intended to be used as an [ESP-IDF](https://github.com/espressif/esp-idf) component. For the introduction to ESP-IDF, refer to the [ESP-IDF Programming Guide](https://docs.espressif.com/projects/esp-idf/en/latest/).
-   10: 
-   11: The ESP-DSP library includes implementations of the following functions:
-   12: - Matrix multiplication: [reference](https://docs.espressif.com/projects/esp-dsp/en/latest/esp-dsp-apis.html#matrix-operations-apis)
-   13: - Dot product: [reference](https://docs.espressif.com/projects/esp-dsp/en/latest/esp-dsp-apis.html#dot-product), [example](https://github.com/espressif/esp-dsp/tree/master/examples/dotprod)
-   14: - FFT: [reference](https://docs.espressif.com/projects/esp-dsp/en/latest/esp-dsp-apis.html#fft), [example](https://github.com/espressif/esp-dsp/tree/master/examples/fft)
-   15: - IIR: [reference](https://docs.espressif.com/projects/esp-dsp/en/latest/esp-dsp-apis.html#iir), [example](https://github.com/espressif/esp-dsp/tree/master/examples/iir)
-   16: - FIR: [reference](https://docs.espressif.com/projects/esp-dsp/en/latest/esp-dsp-apis.html#fir)
-   17: - Vector math operations: [reference](https://docs.espressif.com/projects/esp-dsp/en/latest/esp-dsp-apis.html#math)
-   18: - Kalman filter: [reference](https://docs.espressif.com/projects/esp-dsp/en/latest/esp-dsp-apis.html#kalman)
+   11: #if ESP_IDF_VERSION_MAJOR >= 5
+   12:   #include "esp_adc/adc_continuous.h"
+   13:   #include "hal/adc_types.h"
+   14:   #define ADC_DMA_IDF5 1
+   15: #else
+   16:   #include "driver/adc.h"
+   17:   #define ADC_DMA_IDF5 0
+   18: #endif
    19: 
-   20: Many of the library functions are written in assembly and are optimized for the CPU configuration used in the ESP32. In addition to the optimized implementations, reference implementations written in ANSI C are provided.
-   21: 
-   22: Function implementations are provided for single precision floating point (32-bit float), and 16-bit signed integers.
+   20: class AdcDmaSampler {
+   21: public:
+   22:   static constexpr size_t MAX_GPIO = 21; // ESP32-S3 ADC1 GPIOs are all <= GPIO 10
    23: 
-   24: ## Documentation
-   25: 
-   26: - [ESP-DSP Overview](https://docs.espressif.com/projects/esp-dsp/en/latest/esp-dsp-library.html)
-   27: - [ESP-DSP API Reference](https://docs.espressif.com/projects/esp-dsp/en/latest/esp-dsp-apis.html)
-   28: - [ESP-DSP Benchmarks](https://docs.espressif.com/projects/esp-dsp/en/latest/esp-dsp-benchmarks.html)
-   29: 
-   30: Documentation found in the above links is automatically generated from the contents of this repository. If you find that some information is missing or incomplete, please report an issue.
-   31: 
-   32: ## Installation and Usage
-   33: 
-   34: The ESP-DSP library is a component for the [ESP-IDF build system](https://docs.espressif.com/projects/esp-idf/en/latest/api-guides/build-system.html).
-   35: 
-   36: The recommended way to use the component is to install it from the [IDF Component Registry](https://components.espressif.com/components/espressif/esp-dsp).
+   24:   bool begin(const uint8_t* gpios, size_t count) {
+   25:     if (_started) return true;
+   26:     if (!gpios || count == 0) return false;
+   27: 
+   28:     memset(_sum, 0, sizeof(_sum));
+   29:     memset(_cnt, 0, sizeof(_cnt));
+   30:     memset(_lastRaw, 0, sizeof(_lastRaw));
+   31:     memset(_lastAvg, 0, sizeof(_lastAvg));
+   32: 
+   33: #if ADC_DMA_IDF5
+   34:     adc_continuous_handle_cfg_t handle_cfg = {};
+   35:     handle_cfg.max_store_buf_size = ADC_DMA_POOL_BYTES;
+   36:     handle_cfg.conv_frame_size    = ADC_DMA_CONV_FRAME_BYTES;
    37: 
-   38: ### Adding ESP-DSP component to an existing project
-   39: 
-   40: In the project directory, run:
-   41: ```bash
-   42: idf.py add-dependency "espressif/esp-dsp"
-   43: ```
-   44: This will add the esp-dsp component as a dependency to the `main` component of your project. You can also add it by editing the `idf_component.yml` file manually.
-   45: 
-   46: ### Downloading ESP-DSP examples
-   47: 
-   48: You can download the example projects from the IDF Component Registry website or use the `idf.py create-project-from-example` command. For example:
-   49: 
-   50: ```bash
-   51: idf.py create-project-from-example "espressif/esp-dsp:basic_math"
-   52: ```
-   53: 
-   54: Please refer to the [IDF Component Registry](https://components.espressif.com/components/espressif/esp-dsp) for the download links and the instructions.
-   55: 
-   56: You can also use Git to clone this repository and find all the examples in the `examples/` subdirectory. For the list of the examples, please see [README.md](examples/README.md) in the examples directory.
-   57: 
-   58: ### Building and running ESP-DSP examples
-   59: 
-   60: Build, flash and monitor as this is usually done for ESP-IDF projects:
-   61: 
-   62: ```bash
-   63: idf.py -p PORT flash monitor
-   64: ```
-   65: 
-   66: where `PORT` is the UART port name of your development board, such as `/dev/ttyUSB0` or `COM1`. 
-   67: 
-   68: Note that you need to set up ESP-IDF before building the project. Refer to the [ESP-IDF Getting Started Guide](https://docs.espressif.com/projects/esp-idf/en/latest/get-started/index.html) if you don't have the environment set up yet.
-   69: 
-   70: ## Reporting Issues
-   71: 
-   72: If you have found an issue in ESP-DSP, or wish to submit an enhancement request, please use the [Issues](https://github.com/espressif/esp-dsp/issues) section on Github.
-   73: 
-   74: For general questions related to this library, please use the [esp32.com forum](https://esp32.com/).
-   75: 
-   76: ## Contributing to ESP-DSP
-   77: 
-   78: Please check [CONTRIBUTING.md](CONTRIBUTING.md) if you'd like to contribute to ESP-DSP.
-   79: 
-   80: ## Copyrights and License
-   81: 
-   82: All original source code in this repository is Copyright (C) 2018-2023 Espressif Systems. This source code is licensed under the Apache License 2.0 as described in the file LICENSE.
-```
-
-### `lib/esp-dsp/docs/issue_template.md` (3404 bytes, 80 lines)
-```markdown
-    1: ----------------------------- Delete below -----------------------------
-    2: 
-    3: If your issue is a general question, starts similar to "How do I..", or is related to 3rd party development kits/libs, please discuss this on our community forum at esp32.com instead.
-    4: 
-    5: INSTRUCTIONS
-    6: ============
-    7: 
-    8: Before submitting a new issue, please follow the checklist and try to find the answer.
-    9: 
-   10: - [ ] I have read the documentation [ESP-IDF Programming Guide](https://docs.espressif.com/projects/esp-idf/en/latest/) and the issue is not addressed there.
-   11: - [ ] I have updated my IDF branch (master or release) to the latest version and checked that the issue is present there.
-   12: - [ ] I have searched the issue tracker for a similar issue and not found a similar issue.
-   13: 
-   14: If the issue cannot be solved after the steps before, please follow these instructions so we can get the needed information to help you in a quick and effective fashion.
-   15: 
-   16: 1. Fill in all the fields under **Environment** marked with [ ] by picking the correct option for you in each case and deleting the others.
-   17: 2. Describe your problem.
-   18: 3. Include [debug logs on the monitor](https://docs.espressif.com/projects/esp-idf/en/latest/get-started/idf-monitor.html#automatically-decoding-addresses) or the [coredump](https://docs.espressif.com/projects/esp-idf/en/latest/api-guides/core_dump.html).
-   19: 4. Provide more items under **Other items if possible** can help us better locate your problem.
-   20: 5. Use markup (buttons above) and the Preview tab to check what the issue will look like.
-   21: 6. Delete these instructions from the above to the below marker lines before submitting this issue.
-   22: 
-   23: ----------------------------- Delete above -----------------------------
-   24: 
-   25: ## Environment
-   26: 
-   27: - Development Kit:      [ESP32-Wrover-Kit|ESP32-DevKitC|ESP32-PICO-Kit|ESP32-LyraT|ESP32-LyraTD-MSC|none]
-   28: - Kit version (for WroverKit/PicoKit/DevKitC): [v1|v2|v3|v4]
-   29: - Module or chip used:  [ESP32-WROOM-32|ESP32-WROOM-32D|ESP32-WROOM-32U|ESP32-WROVER|ESP32-WROVER-I|ESP32-WROVER-B|ESP32-WROVER-IB|ESP32-SOLO-1|ESP32-PICO-D4|ESP32]
-   30: - IDF version (run ``git describe --tags`` to find it): 
-   31:     // v3.2-dev-1148-g96cd3b75c
-   32: - Build System:         [Make|CMake]
-   33: - Compiler version (run ``xtensa-esp32-elf-gcc --version`` to find it):
-   34:     // 1.22.0-80-g6c4433a
-   35: - Operating System:     [Windows|Linux|macOS]
-   36: - Power Supply:         [USB|external 5V|external 3.3V|Battery]
-   37: 
-   38: ## Problem Description
-   39: 
-   40: //Detailed problem description goes here.
+   38:     if (adc_continuous_new_handle(&handle_cfg, &_handle) != ESP_OK) {
+   39:       return false;
+   40:     }
    41: 
-   42: ### Expected Behavior
-   43: 
-   44: ### Actual Behavior
-   45: 
-   46: ### Steps to repropduce
-   47: 
-   48: 1. step1
-   49: 2. ...
-   50: 
-   51: // It helps if you attach a picture of your setup/wiring here.
-   52: 
-   53: 
-   54: ### Code to reproduce this issue
-   55: 
-   56: ```cpp
-   57: // the code should be wrapped in the ```cpp tag so that it will be displayed better.
-   58: #include "esp_log.h"
-   59: 
-   60: void app_main()
-   61: {
-   62:     
-   63: }
-   64: 
-   65: ```
-   66: // If your code is longer than 30 lines, [GIST](https://gist.github.com) is preferred.
+   42:     adc_digi_pattern_config_t patterns[10] = {};
+   43:     size_t validCount = 0;
+   44: 
+   45:     for (size_t i = 0; i < count && validCount < 10; ++i) {
+   46:       uint8_t pin = gpios[i];
+   47:       // Strict ADC1-only guard: on ESP32-S3, ADC1 is strictly GPIO 1..10.
+   48:       if (pin < 1 || pin > 10) {
+   49:         continue;
+   50:       }
+   51:       adc_unit_t unit = ADC_UNIT_1;
+   52:       adc_channel_t channel = ADC_CHANNEL_0;
+   53:       if (adc_continuous_io_to_channel(pin, &unit, &channel) == ESP_OK &&
+   54:           unit == ADC_UNIT_1 && static_cast<size_t>(channel) < 10) {
+   55: #if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(5, 2, 0)
+   56:         patterns[validCount].atten     = ADC_ATTEN_DB_12;
+   57: #else
+   58:         patterns[validCount].atten     = ADC_ATTEN_DB_11;
+   59: #endif
+   60:         patterns[validCount].channel   = channel;
+   61:         patterns[validCount].unit      = ADC_UNIT_1;
+   62:         patterns[validCount].bit_width = SOC_ADC_DIGI_MAX_BITWIDTH; // 12-bit on ESP32-S3
+   63:         _chanToGpio[channel]           = pin;
+   64:         validCount++;
+   65:       }
+   66:     }
    67: 
-   68: ## Debug Logs
-   69: 
-   70: ```
-   71: Debug log goes here, should contain the backtrace, as well as the reset source if it is a crash.
-   72: Please copy the plain text here for us to search the error log. Or attach the complete logs but leave the main part here if the log is *too* long.
-   73: ```
-   74: 
-   75: ## Other items if possible
-   76: 
-   77: - [ ] sdkconfig file (attach the sdkconfig file from your project folder)
-   78: - [ ] elf file in the ``build`` folder (**note this may contain all the code details and symbols of your project.**)
-   79: - [ ] coredump (This provides stacks of tasks.) 
-   80: 
+   68:     if (validCount == 0) {
+   69:       adc_continuous_deinit(_handle);
+   70:       _handle = nullptr;
+   71:       return false;
+   72:     }
+   73: 
+   74:     adc_continuous_config_t dig_cfg = {};
+   75:     dig_cfg.pattern_num    = static_cast<uint32_t>(validCount);
+   76:     dig_cfg.adc_pattern    = patterns;
+   77:     dig_cfg.sample_freq_hz = ADC_DMA_SAMPLE_FREQ_HZ;
+   78:     dig_cfg.conv_mode      = ADC_CONV_SINGLE_UNIT_1;
+   79: #if ESP_IDF_VERSION_MAJOR < 6
+   80:     dig_cfg.format         = ADC_DIGI_OUTPUT_FORMAT_TYPE2;
+   81: #endif
+   82: 
+   83:     if (adc_continuous_config(_handle, &dig_cfg) != ESP_OK) {
+   84:       adc_continuous_deinit(_handle);
+   85:       _handle = nullptr;
+   86:       return false;
+   87:     }
+   88: 
+   89:     if (adc_continuous_start(_handle) != ESP_OK) {
+   90:       adc_continuous_deinit(_handle);
+   91:       _handle = nullptr;
+   92:       return false;
+   93:     }
+   94: 
+   95:     _started = true;
+   96:     _paused  = false;
+   97:     return true;
+   98: #else
+   99:     // Fallback for older Arduino-ESP32 (IDF 4.4): configure ADC1 12-bit attenuation
+  100:     // and perform burst oversampling inside poll() if IDF5 continuous driver is unavailable.
+  101:     adc1_config_width(ADC_WIDTH_BIT_12);
+  102:     _fallbackCount = 0;
+  103:     for (size_t i = 0; i < count && _fallbackCount < 10; ++i) {
+  104:       int8_t ch = gpioToAdc1ChannelEsp32S3(gpios[i]);
+  105:       if (ch >= 0) {
+  106:         adc1_config_channel_atten(static_cast<adc1_channel_t>(ch), ADC_ATTEN_DB_12);
+  107:         _fallbackGpios[_fallbackCount] = gpios[i];
+  108:         _fallbackChans[_fallbackCount] = static_cast<uint8_t>(ch);
+  109:         _fallbackCount++;
+  110:       }
+  111:     }
+  112:     _started = (_fallbackCount > 0);
+  113:     _paused  = false;
+  114:     return _started;
+  115: #endif
+  116:   }
+  117: 
+  ... (87 middle lines omitted in --sliced mode) ...
+  205:     if (gpio >= MAX_GPIO || !_started) {
+  206:       if (outSampleCount) *outSampleCount = 1;
+  207:       return static_cast<float>(analogRead(gpio));
+  208:     }
+  209: 
+  210:     uint32_t sum = _sum[gpio];
+  211:     uint32_t cnt = _cnt[gpio];
+  212:     _sum[gpio] = 0;
+  213:     _cnt[gpio] = 0;
+  214: 
+  215:     if (outSampleCount) {
+  216:       *outSampleCount = cnt;
+  217:     }
+  218: 
+  219:     if (cnt > 0) {
+  220:       _lastAvg[gpio] = static_cast<float>(sum) / static_cast<float>(cnt);
+  221:     }
+  222:     return _lastAvg[gpio];
+  223:   }
+  224: 
+  225:   // Non-destructive read of the current block mean (or last completed mean) for telemetry/battery.
+  226:   float peekChannelFloat(uint8_t gpio) const {
+  227:     if (gpio >= MAX_GPIO || !_started) {
+  228:       return 0.0f;
+  229:     }
+  230:     if (_cnt[gpio] > 0) {
+  231:       return static_cast<float>(_sum[gpio]) / static_cast<float>(_cnt[gpio]);
+  232:     }
+  233:     if (_lastAvg[gpio] > 0.0f) {
+  234:       return _lastAvg[gpio];
+  235:     }
+  236:     return static_cast<float>(_lastRaw[gpio]);
+  237:   }
+  238: 
+  239: private:
+  240: #if !ADC_DMA_IDF5
+  241:   static int8_t gpioToAdc1ChannelEsp32S3(uint8_t gpio) {
+  242:     // On ESP32-S3, GPIO 1..10 map linearly to ADC1_CH0..ADC1_CH9
+  243:     if (gpio >= 1 && gpio <= 10) {
+  244:       return static_cast<int8_t>(gpio - 1);
+  245:     }
+  246:     return -1;
+  247:   }
+  248: #endif
+  249: 
+  250:   bool _started = false;
+  251:   bool _paused  = false;
+  252:   uint32_t _sum[MAX_GPIO] = {};
+  253:   uint32_t _cnt[MAX_GPIO] = {};
+  254:   uint16_t _lastRaw[MAX_GPIO] = {};
+  255:   float    _lastAvg[MAX_GPIO] = {};
+  256: 
+  257: #if ADC_DMA_IDF5
+  258:   adc_continuous_handle_t _handle = nullptr;
+  259:   uint8_t _chanToGpio[10] = {255, 255, 255, 255, 255, 255, 255, 255, 255, 255};
+  260: #else
+  261:   uint8_t _fallbackGpios[10] = {};
+  262:   uint8_t _fallbackChans[10] = {};
+  263:   size_t  _fallbackCount = 0;
+  264: #endif
+  265: };
+  266: 
+  267: #endif // USE_ESP32S3_ADC_DMA
 ```
 
-### `lib/esp-dsp/modules/common/include/dsp_common.h` (2321 bytes, 90 lines)
+### `src/control/Config.h` (3178 bytes, 54 lines)
 ```cpp
-    1: // Copyright 2018-2022 Espressif Systems (Shanghai) PTE LTD
-    2: //
-    3: // Licensed under the Apache License, Version 2.0 (the "License");
-    4: // you may not use this file except in compliance with the License.
-    5: // You may obtain a copy of the License at
-    6: //
-    7: //     http://www.apache.org/licenses/LICENSE-2.0
-    8: //
-    9: // Unless required by applicable law or agreed to in writing, software
-   10: // distributed under the License is distributed on an "AS IS" BASIS,
-   11: // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-   12: // See the License for the specific language governing permissions and
-   13: // limitations under the License.
+    1: #pragma once
+    2: 
+    3: #include <stdint.h>
+    4: 
+    5: // ============================================================================
+    6: // ADC1 Continuous DMA + 14-Bit Bipolar Pitch Bend Pipeline Configuration
+    7: // ============================================================================
+    8: 
+    9: #if defined(TARGET_LILYGO) || defined(CONFIG_IDF_TARGET_ESP32S3)
+   10:   #define USE_ESP32S3_ADC_DMA          1
+   11: #else
+   12:   #define USE_ESP32S3_ADC_DMA          0
+   13: #endif
    14: 
-   15: #ifndef _dsp_common_H_
-   16: #define _dsp_common_H_
-   17: #include <stdint.h>
-   18: #include <stdbool.h>
-   19: #include "dsp_err.h"
-   20: #include "esp_idf_version.h"
+   15: // Total sample rate across active ADC1 channels.
+   16: // Example: 5 channels -> 60,000 Hz total = 12,000 Hz/channel = ~60 samples per 5 ms update.
+   17: //          3 channels -> 60,000 Hz total = 20,000 Hz/channel = ~100 samples per 5 ms update.
+   18: static constexpr uint32_t ADC_DMA_SAMPLE_FREQ_HZ      = 60000;
+   19: static constexpr uint32_t ADC_DMA_CONV_FRAME_BYTES    = 240;
+   20: static constexpr uint32_t ADC_DMA_POOL_BYTES          = 4800;
    21: 
-   22: #if defined(__XTENSA__) || defined(__riscv)
-   23: #if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(4, 4, 0)
-   24: #include "esp_cpu.h"
-   25: #else
-   26: #include "soc/cpu.h"
-   27: #endif
-   28: #endif
-   29: 
-   30: #ifdef __cplusplus
-   31: extern "C"
-   32: {
-   33: #endif
-   34: 
-   35: /**
-   36:  * @brief      check power of two
-   37:  * The function check if the argument is power of 2.
-   38:  * The implementation use ANSI C and could be compiled and run on any platform
-   39:  *
-   40:  * @return
-   41:  *      - true if x is power of two
-   42:  *      - false if no
-   43:  */
-   44: bool dsp_is_power_of_two(int x);
-   45: 
-   46: 
-   47: /**
-   48:  * @brief      Power of two
-   49:  * The function return power of 2 for values 2^N.
-   50:  * The implementation use ANSI C and could be compiled and run on any platform
-   51:  *
-   52:  * @return
-   53:  *      - power of two
-   54:  */
-   55: int dsp_power_of_two(int x);
-   56: 
+   22: // Update interval for PedalManager DSP loop (200 Hz = 5000 us)
+   23: static constexpr uint32_t PEDAL_DSP_INTERVAL_US       = 5000;
+   24: 
+   25: // Raw 12-bit boundary & center deadzone constants (float raw ADC counts, 0.0f..4095.0f)
+   26: // Note: TOCOS RVQ28YS already has an 8-degree hardware conductive center flat;
+   27: // PEDAL_CENTER_DEADZONE_F = 18.0f adds only ~0.17 deg of electrical noise guard around center.
+   28: static constexpr float    PEDAL_OUTER_DEADZONE_F      = 100.0f;
+   29: static constexpr float    PEDAL_CENTER_DEADZONE_F     = 18.0f;
+   30: 
+   31: // Adaptive asymmetric EMA smoothing coefficients (evaluated at 200 Hz / 5 ms tick)
+   32: // Stationary alpha = 0.06f -> heavy ripple rejection when parked or moving slowly
+   33: // Fast alpha       = 0.45f -> ~8-10 ms feel during fast pitch-bend throws
+   34: static constexpr float    PEDAL_EMA_ALPHA_SLOW        = 0.06f;
+   35: static constexpr float    PEDAL_EMA_ALPHA_FAST        = 0.45f;
+   36: static constexpr float    PEDAL_EMA_MOTION_LO_RAW     = 2.0f;   // raw counts delta below which alpha = SLOW
+   37: static constexpr float    PEDAL_EMA_MOTION_HI_RAW     = 28.0f;  // raw counts delta above which alpha = FAST
+   38: 
+   39: // 14-bit Pitch Bend output hysteresis (in 14-bit MIDI units, 0..16383, center = 8192)
+   40: // - Use 6 when +3V3_ADC has the 10R + 47uF RC supply filter (~2,730 clean bipolar steps)
+   41: // - Use 8 on unfiltered +3.3V rail with BLE/TFT active      (~2,048 clean bipolar steps)
+   42: static constexpr int32_t  MIDI_HYST_14BIT             = 8;
+   43: static constexpr int32_t  MIDI_HYST_14BIT_PARKED      = MIDI_HYST_14BIT; // 8: ripple lock when stationary
+   44: static constexpr int32_t  MIDI_HYST_14BIT_MOVING      = 3;               // 3: ~12-bit granularity while actively sweeping
+   45: static constexpr uint8_t  MIDI_HYST_RELOCK_TICKS      = 40;              // 40 * 5 ms = 200 ms idle -> re-lock to PARKED
+   46: static constexpr float    MIDI_HYST_HOLD_MOTION_RAW   = 1.5f;            // raw EMA velocity required to keep MOVING unlocked
+   47: 
+   48: // 7-bit MIDI CC hysteresis (in 7-bit CC units)
+   49: static constexpr int32_t  MIDI_HYST_7BIT_CC           = 1;
+   50: 
+   51: // Optional hardware unplug pull-up threshold (ONLY enable on jacks with a physical pull-up!)
+   52: // Disabled by default on J2/J3/J4 because ESP32.kicad_sch has no pull-up on PB1/PB2/PB3
+   53: // and direct 3.3V pots exceed 4050 near full toe-down.
+   54: static constexpr float    PEDAL_UNPLUG_RAW_THRESHOLD  = 4050.0f;
+```
+
+### `src/control/InputManager.h` (18388 bytes, 359 lines)
+```cpp
+    1: #pragma once
+    2: #include "SystemState.h"
+    3: #include "SystemActions.h"
+    4: #include "MidiRouter.h"
+    5: #include "BluetoothManager.h"
+    6: 
+    7: class InputManager {
+    8: public:
+    9:     static void processInputs(bool currentBtState) {
+   10:         static unsigned long gpio14PressTime = 0, lastDebounceTime = 0;
+   11:         static bool gpio14LastState = HIGH, lastBootState = HIGH;
+   12: 
+   13:         bool reading = (REG_READ(GPIO_IN_REG) & (1 << BLE_TOGGLE_PIN)) != 0;
+   14:         bool bootComboRead = (REG_READ(GPIO_IN_REG) & (1 << BOOT_SENSE_PIN)) != 0;
+   15:         static unsigned long comboPressStart = 0;
+   16:         static bool comboConsumed = false;
+   17:         static bool comboTriggered = false;
+   18: 
+   19:         #if defined(FW_MODE_HYBRID)
+   20:         if (isKnobEditMode) {
+   21:             const bool key2Pressed = !reading;
+   22:             const bool bootPressed = !bootComboRead;
+   23:             if (key2Pressed && bootPressed) {
+   24:                 if (comboPressStart == 0) {
+   25:                     comboPressStart = millis();
+   26:                 } else if (!comboTriggered && (millis() - comboPressStart >= 350)) {
+   27:                     comboTriggered = true;
+   28:                     comboConsumed = true;
+   29:                     lastActivityTime.store((uint32_t)millis(), std::memory_order_relaxed);
+   30:                     if (!isChainEditMode) {
+   31:                         enterChainEditMode();
+   32:                     } else {
+   33:                         commitChainEditMode();
+   34:                     }
+   35:                 }
+   36:                 gpio14LastState = reading;
+   37:                 lastBootState = bootComboRead;
+   38:                 return;
+   39:             } else {
+   40:                 comboPressStart = 0;
+   41:                 comboTriggered = false;
+   42:                 if (comboConsumed) {
+   43:                     if (!key2Pressed && !bootPressed) {
+   44:                         comboConsumed = false;
+   45:                     }
+   46:                     gpio14LastState = reading;
+   47:                     lastBootState = bootComboRead;
+   48:                     return;
+   49:                 }
+   50:             }
+   51:         } else {
+   52:             comboPressStart = 0;
+   53:             comboTriggered = false;
+   54:             comboConsumed = false;
+   55:         }
+   56:         #endif
    57: 
-   58: /**
-   59:  * @brief   Logginng for esp32s3 TIE core
-   60:  * Registers covered q0 to q7, ACCX and SAR_BYTE
-   61:  *
-   62:  * @param n_regs: number of registers to be logged at once
-   63:  * @param ...: register codes 0, 1, 2, 3, 4, 5, 6, 7, 'a', 's'
-   64:  *
-   65:  * @return ESP_OK
-   66:  *
-   67:  */
-   68: esp_err_t tie_log(int n_regs, ...);
-   69: 
-   70: #ifdef __cplusplus
-   71: }
-   72: #endif
-   73: 
-   74: // esp_cpu_get_ccount function is implemented in IDF 4.1 and later
-   75: #if defined(__XTENSA__) || defined(__riscv)
-   76: #if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(5, 0, 0)
-   77: #define dsp_get_cpu_cycle_count  esp_cpu_get_cycle_count
-   78: #else
-   79: #if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(4, 1, 0)
-   80: #define dsp_get_cpu_cycle_count  esp_cpu_get_ccount
-   81: #else
-   82: #define dsp_get_cpu_cycle_count  xthal_get_ccount
-   83: #endif
-   84: #endif // ESP_IDF_VERSION
-   85: #else
-   86: // Linux Target
-   87: #include <x86intrin.h>
-   88: #define dsp_get_cpu_cycle_count  __rdtsc
-   89: #endif
-   90: #endif // _dsp_common_H_
+   58:         if (reading != gpio14LastState && (millis() - lastDebounceTime) > 50) {
+   59:             lastDebounceTime = millis();
+   60:             
+   61:             if (!reading) { 
+   62:                 gpio14PressTime = millis();
+   63:                 lastActivityTime.store((uint32_t)millis(), std::memory_order_relaxed);
+   64:             } else {
+   65:                 unsigned long pressDuration = millis() - gpio14PressTime;
+   66:                 if (pressDuration >= 1000) {
+   67:                     #if defined(FW_MODE_HYBRID)
+   68:                         DSPCoreState* activeDSP = dspActiveState.load(std::memory_order_acquire);
+   69:                         uint32_t watermarkVal = 0;
+   70:                         #ifdef ENABLE_ADVANCED_TELEMETRY
+   71:                             watermarkVal = lut_stack_watermark.load(std::memory_order_relaxed);
+   72:                         #endif
+   73:                         if (!isKnobEditMode) {
+   74:                             showKnobModeScreen = true;
+   75:                             BoardHAL::updateUI(activeDSP, currentPB1, currentPB2, currentPB3, currentCC11,
+   76:                                                ui_audio_level.load(std::memory_order_acquire),
+   77:                                                ui_output_level.load(std::memory_order_acquire),
+   78:                                                core0_dsp_load.load(std::memory_order_relaxed),
+   79:                                                core1_ctrl_load.load(std::memory_order_relaxed),
+   80:                                                currentSampleRate.load(std::memory_order_acquire),
+   81:                                                max_loop_latency_ms.exchange(0, std::memory_order_relaxed),
+   82:                                                audio_underflow_count.load(std::memory_order_relaxed),
+   83:                                                watermarkVal, currentBtState, latestBat,
+   84:                                                isMonoPolyActive.load(std::memory_order_acquire),
+   85:                                                uiDebugMessage);
+   86:                             vTaskDelay(pdMS_TO_TICKS(150));
+   87:                         } else {
+   88:                             showSavingScreen = true;
+   89:                             BoardHAL::updateUI(activeDSP, currentPB1, currentPB2, currentPB3, currentCC11,
+   90:                                                ui_audio_level.load(std::memory_order_acquire),
+   91:                                                ui_output_level.load(std::memory_order_acquire),
+   92:                                                core0_dsp_load.load(std::memory_order_relaxed),
+   93:                                                core1_ctrl_load.load(std::memory_order_relaxed),
+   94:                                                currentSampleRate.load(std::memory_order_acquire),
+   95:                                                max_loop_latency_ms.exchange(0, std::memory_order_relaxed),
+   96:                                                audio_underflow_count.load(std::memory_order_relaxed),
+   97:                                                watermarkVal, currentBtState, latestBat,
+   98:                                                isMonoPolyActive.load(std::memory_order_acquire),
+   99:                                                uiDebugMessage);
+  100:                             vTaskDelay(pdMS_TO_TICKS(150));
+  101:                             
+  102:                             dsp_is_paused.store(true, std::memory_order_release);
+  103:                             while(!dsp_ack_parked.load(std::memory_order_acquire) || !lut_ack_parked.load(std::memory_order_acquire)) {
+  104:                                  vTaskDelay(pdMS_TO_TICKS(1)); 
+  105:                              }
+  106:                              
+  107:                             // CRITICAL FIX: Pause ADC DMA and destroy I2S channels BEFORE flash write
+  108:                             pedals.pauseDma();
+  109:                             I2SManager::disableAndDestroyChannels();
+  110:                              
+  111:                             AppSettings cs; 
+  112:                             {
+  113:                                 CriticalSectionGuard lock(MidiRouter::paramMux);
+  114:                                 for(int i=0; i<10; i++) {
+  115:                                     cs.fxMem[i]=activeDSP->fxMem[i];
+  116:                                     for(int p=0; p<5; p++) cs.params[i][p]=activeDSP->params[i][p];
+  117:                                 }
+  ... (179 middle lines omitted in --sliced mode) ...
+  297:                 // 14-bit Pitch Bend on Channel 3 (no legacy delta gate)
+  298:                 Control_Surface.sendPitchBend(Channel_3, static_cast<uint16_t>(valC));
+  299:                 const bool isSnapC = (valC == 0 || valC == 8192 || valC == 16383);
+  300:                 if (isSnapC || static_cast<uint32_t>(nowMs - lastBleSendC) >= 10u) {
+  301:                     lastBleSendC = nowMs;
+  302:                     BluetoothManager::sendMidiToHost(0xE2, static_cast<uint8_t>(valC & 0x7F), msb);
+  303:                 }
+  304:             }
+  305:             pedals.updateLastMidiC();
+  306:         }
+  307: 
+  308:         // PAR knobs: only PAR1 (i < 1) is active on TARGET_LILYGO; PAR1-5 on other targets
+  309: #if defined(TARGET_LILYGO)
+  310:         static constexpr int kActiveParCount = 1;
+  311: #else
+  312:         static constexpr int kActiveParCount = 5;
+  313: #endif
+  314:         for (int i = 0; i < kActiveParCount; i++) {
+  315:             int currentParVal = pedals.getCalPar(i);
+  316:             int deltaPar = abs(currentParVal - pedals.getLastMidiPar(i));
+  317: 
+  318:             if (isKnobEditMode && isChainEditMode) {
+  319:                 const int targetSlot = (kActiveParCount == 1) ? static_cast<int>(chainEditSlot % 5) : i;
+  320:                 if (!chainEditPotPickedUp[targetSlot]) {
+  321:                     if (abs(currentParVal - chainEditAnchorPar[targetSlot]) >= 6) {
+  322:                         chainEditPotPickedUp[targetSlot] = true;
+  323:                     } else {
+  324:                         continue;
+  325:                     }
+  326:                 }
+  327:                 if (deltaPar >= MIDI_HYST_7BIT_CC) {
+  328:                     pedals.updateLastMidiPar(i);
+  329:                     lastActivityTime = nowMs;
+  330:                     applyChainPotValue(targetSlot, static_cast<uint8_t>(currentParVal & 0x7F));
+  331:                 }
+  332:                 continue;
+  333:             }
+  334: 
+  335:             // Standard 7-bit CC threshold (96-count 14-bit hysteresis already applied in PedalDspProcessor).
+  336:             if (deltaPar >= MIDI_HYST_7BIT_CC) {
+  337:                 pedals.updateLastMidiPar(i);
+  338:                 lastActivityTime = nowMs;
+  339: 
+  340:                 uint8_t ccCoarse = static_cast<uint8_t>(24 + i);
+  341:                 uint8_t val = static_cast<uint8_t>(currentParVal & 0x7F);
+  342: 
+  343:                 // Update internal DSP state
+  344:                 int currentMode = activeEffectMode.load(std::memory_order_acquire);
+  345:                 {
+  346:                     CriticalSectionGuard lock(MidiRouter::paramMux);
+  347:                     MidiRouter::updateParameter(ccCoarse, val, currentMode, effectMemory, fxParams, lutNeedsUpdate, dspNeedsCommit, feedbackIntervalIdx);
+  348:                     settingsNeedSaving = true;
+  349:                     lastParameterChangeTime = nowMs;
+  350:                 }
+  351: 
+  352:                 // Forward 7-bit CC via USB-MIDI
+  353:                 Control_Surface.sendControlChange({ccCoarse, Channel_1}, val);
+  354:                 // Forward 7-bit CC via BLE-MIDI
+  355:                 BluetoothManager::sendMidiToHost(0xB0, ccCoarse, val);
+  356:             }
+  357:         }
+  358:     }
+  359: };
+```
+
+### `src/control/MidiHandler.h` (12308 bytes, 272 lines)
+```cpp
+    1: #pragma once
+    2: #include "SystemState.h"
+    3: #include "SystemActions.h"
+    4: #include "MidiRouter.h"
+    5: #include "BluetoothManager.h"
+    6: 
+    7: inline char lastMidiDebug[64] = "MIDI: WAITING FOR PACKET...";
+    8: 
+    9: inline bool channelMessageCallback(ChannelMessage cm) {
+   10:     lastActivityTime.store((uint32_t)millis(), std::memory_order_relaxed);
+   11:     
+   12:     snprintf(lastMidiDebug, sizeof(lastMidiDebug), "RX -> H:0x%02X D1:%03d D2:%03d", cm.header, cm.data1, cm.data2);
+   13:     DBG_PRINTLN(lastMidiDebug);
+   14: 
+   15:     if (cm.header != 0xB0) return false;
+   16: 
+   17:     MidiAction action = MidiRouter::parseMessage(cm.data1, cm.data2);
+   18:     if (action.event == MidiEvent::NONE) return false;
+   19: 
+   20:     int currentMode = (activeEffectMode.load(std::memory_order_acquire) % 10 + 10) % 10;
+   21:     
+   22:     switch (action.event) {
+   23:         case MidiEvent::EXPRESSION_UPDATE: {
+   24:             uint8_t original7Bit = action.val & 0x7F;
+   25:             uint16_t safeRawVal = (action.rawValue < 16384) ? action.rawValue : 16383;
+   26:             bool localIsVolMode = false;
+   27:             
+   28:             {
+   29:                 // CRITICAL FIX: Scope the spinlock strictly to variable updates to prevent USB/BLE deadlocks
+   30:                 CriticalSectionGuard lock(MidiRouter::paramMux);
+   31:                 currentCC11 = safeRawVal;
+   32:                 lastActivePedal.store(safeRawVal, std::memory_order_release);
+   33:                 activePedalSource = 0; // MIDI Active
+   34:                 localIsVolMode = isVolumeMode;
+   35:                 
+   36:                 if (localIsVolMode) {
+   37:                     volumePedalGain = (float)safeRawVal / 16383.0f;
+   38:                     dspNeedsCommit.store(true, std::memory_order_release);
+   39:                 } else {
+   40:                     float* currentLUT = activePitchLUT.load(std::memory_order_acquire);
+   41:                     if (currentLUT) pitchShiftFactor.store(currentLUT[safeRawVal], std::memory_order_release);
+   42:                 }
+   43:             }
+   44:             
+   45:             // Execute blocking MIDI sends outside the spinlock
+   46:             if (localIsVolMode) {
+   47:                 // Transmit CC 19 (Volume) over both USB-MIDI and BLE-MIDI (7-bit)
+   48:                 Control_Surface.sendControlChange({19, Channel_1}, original7Bit);
+   49:                 BluetoothManager::sendMidiToHost(0xB0, 19, original7Bit);
+   50:             } else {
+   51:                 // Transmit Pitch Bend on Channel 4 (14-bit interpolated)
+   52:                 Control_Surface.sendPitchBend(Channel_4, safeRawVal);
+   53:                 BluetoothManager::sendMidiToHost(0xE3, safeRawVal & 0x7F, (safeRawVal >> 7) & 0x7F);
+   54:             }
+   55:             break;
+   56:         }
+   57:         case MidiEvent::KNOB_UPDATE: {
+   58:             // updateParameter already handles its own paramMux internally
+   59:             MidiRouter::updateParameter(action.cc, action.val, currentMode, effectMemory, fxParams, lutNeedsUpdate, dspNeedsCommit, feedbackIntervalIdx);
+   60:             settingsNeedSaving = true; 
+   61:             lastParameterChangeTime = millis();
+   62:             break;
+   63:         }
+   64:         case MidiEvent::PREV_MODE: {
+   65:             static unsigned long lastPrev = 0;
+   66:             if (action.val > 0 && millis() - lastPrev > 250) {
+   67:                 lastPrev = millis();
+   68:                 switchEffectMode(currentMode - 1); 
+   69:             }
+   70:             break;
+   71:         }
+   72:         case MidiEvent::NEXT_MODE: {
+   73:             static unsigned long lastNext = 0;
+   74:             if (action.val > 0 && millis() - lastNext > 250) {
+   75:                 lastNext = millis();
+   76:                 switchEffectMode(currentMode + 1); 
+   77:             }
+   78:             break;
+   79:         }
+   80:         case MidiEvent::LATENCY_CYCLE: {
+   81:             static unsigned long lastLat = 0;
+   82:             if (action.val > 0 && millis() - lastLat > 500) {
+   83:                 lastLat = millis();
+   84:                 cycleLatencyMode(); 
+   85:             }
+   86:             break;
+   87:         }
+   88:         case MidiEvent::PANIC_RESET: {
+   89:             static unsigned long lastPanic = 0;
+   90:             if (action.val > 0 && millis() - lastPanic > 500) {
+   91:                 lastPanic = millis();
+   92:                 triggerPanicReset(); 
+   93:             }
+   94:             break;
+   95:         }
+   96:         case MidiEvent::SR_TOGGLE: {
+   97:             static unsigned long lastSrToggle = 0;
+   98:             if (action.val > 0 && millis() - lastSrToggle > 500) {
+   99:                 lastSrToggle = millis();
+  100:                 
+  101:                 uint32_t currentSr = currentSampleRate.load(std::memory_order_acquire);
+  102:                 uint32_t targetSr = (currentSr == 96000) ? 48000 : 96000;
+  103:                 
+  104:                 // NO CriticalSectionGuard here - setSampleRate uses vTaskDelay internally
+  105:                 setSampleRate(targetSr);
+  106:             }
+  107:             break;
+  108:         }
+  109:         case MidiEvent::PB2_WIPER_TOGGLE: {
+  110:             bool targetState = (action.val >= 64);
+  111:             if (isPB2WiperMode != targetState) {
+  112:                 CriticalSectionGuard lock(MidiRouter::paramMux);
+  113:                 isPB2WiperMode = targetState;
+  114:                 dspNeedsCommit = true; 
+  115:                 pb2ToggleRequested = true; 
+  116:             }
+  117:             break;
+  ... (92 middle lines omitted in --sliced mode) ...
+  210:             break;
+  211:         }
+  212:         case MidiEvent::STEP_HEEL: {
+  213:             float step = (action.val >= 64) ? -1.0f : 1.0f;
+  214:             {
+  215:                 CriticalSectionGuard lock(MidiRouter::paramMux);
+  216:                 if (currentMode == 0 || currentMode == 1 || currentMode == 8) {
+  217:                     effectMemory[1] = constrain(effectMemory[1] + step, -24.0f, 24.0f);
+  218:                 } else if (currentMode == 4) {
+  219:                     effectMemory[4] = constrain(effectMemory[4] + step, -24.0f, 24.0f);
+  220:                 } else if (currentMode == 2) {
+  221:                     int fbIdx = feedbackIntervalIdx.load(std::memory_order_acquire);
+  222:                     feedbackIntervalIdx.store(step > 0 ? (fbIdx + 1) % 5 : (fbIdx + 4) % 5, std::memory_order_release);
+  223:                 } else {
+  224:                     effectMemory[currentMode] = constrain(effectMemory[currentMode] + step, -24.0f, 24.0f);
+  225:                 }
+  226:             }
+  227:             lutNeedsUpdate = true; 
+  228:             asyncLutUpdateRequested.store(true, std::memory_order_release);
+  229:             dspNeedsCommit = true; 
+  230:             settingsNeedSaving = true; 
+  231:             lastParameterChangeTime = millis();
+  232:             break;
+  233:         }
+  234:         case MidiEvent::ROUTING_UPDATE: {
+  235:             FxRoutingState nextRouting;
+  236:             {
+  237:                 CriticalSectionGuard lock(MidiRouter::paramMux);
+  238:                 nextRouting = pendingRoutingApply.load(std::memory_order_acquire)
+  239:                                   ? pendingFxRouting
+  240:                                   : activeFxRouting;
+  241:             }
+  242:             const uint8_t val7 = action.val & 0x7F;
+  243:             switch (action.cc) {
+  244:                 case RoutingMidiCC::SWELL_POS:
+  245:                     nextRouting.swellPos = static_cast<uint8_t>(decodeSwellPositionCC(val7));
+  246:                     break;
+  247:                 case RoutingMidiCC::FREEZE_MODE:
+  248:                     nextRouting.freezeMode = static_cast<uint8_t>(decodeFreezeRouteCC(val7));
+  249:                     break;
+  250:                 case RoutingMidiCC::SYNTH_POS:
+  251:                     nextRouting.synthPos = static_cast<uint8_t>(decodeSynthPositionCC(val7));
+  252:                     break;
+  253:                 case RoutingMidiCC::PAD_ROUTE:
+  254:                     decodePadRouteCC(val7, nextRouting.padSource, nextRouting.padEnvScope);
+  255:                     break;
+  256:                 case RoutingMidiCC::VIB_TARGET:
+  257:                     nextRouting.vibTarget = static_cast<uint8_t>(decodeVibratoTargetCC(val7));
+  258:                     break;
+  259:                 case RoutingMidiCC::CHORUS_OUT:
+  260:                     nextRouting.chorusOut = static_cast<uint8_t>(decodeChorusOutputCC(val7));
+  261:                     break;
+  262:                 default:
+  263:                     break;
+  264:             }
+  265:             requestFxRoutingUpdate(nextRouting);
+  266:             break;
+  267:         }
+  268:         case MidiEvent::NONE: 
+  269:             break;
+  270:     }
+  271:     return false;
+  272: }
+```
+
+### `src/control/MidiRouter.h` (4740 bytes, 129 lines)
+```cpp
+    1: #pragma once
+    2: 
+    3: #include <Arduino.h>
+    4: #include <atomic>
+    5: #include "SystemState.h"
+    6: #include "freertos/FreeRTOS.h"
+    7: #include "SpinlockGuard.h"
+    8: 
+    9: enum class MidiEvent : uint8_t {
+   10:     NONE = 0,
+   11:     EXPRESSION_UPDATE,
+   12:     KNOB_UPDATE,
+   13:     PREV_MODE,
+   14:     NEXT_MODE,
+   15:     LATENCY_CYCLE,
+   16:     PANIC_RESET,
+   17:     SR_TOGGLE,
+   18:     PB2_WIPER_TOGGLE,
+   19:     VOL_MODE_TOGGLE,
+   20:     TOGGLE_EFFECT,
+   21:     STEP_TOE,   // CC 17
+   22:     STEP_HEEL,  // CC 18
+   23:     ROUTING_UPDATE  // CC 20..23, 29..30
+   24: };
+   25: 
+   26: struct MidiAction {
+   27:     MidiEvent event = MidiEvent::NONE;
+   28:     uint8_t cc = 0;
+   29:     uint8_t val = 0;
+   30:     uint16_t rawValue = 0;
+   31:     int targetEffect = 0;
+   32: };
+   33: 
+   34: class MidiRouter {
+   35: public:
+   36:     inline static portMUX_TYPE paramMux = portMUX_INITIALIZER_UNLOCKED;
+   37: 
+   38:     static inline MidiAction parseMessage(uint8_t data1, uint8_t data2) {
+   39:         MidiAction action;
+   40:         action.cc = data1;
+   41:         action.val = data2;
+   42: 
+   43:         switch (data1) {
+   44:             case 0: action.event = MidiEvent::PREV_MODE; break;
+   45:             case 1: action.event = MidiEvent::NEXT_MODE; break;
+   46:             case 2: action.event = MidiEvent::SR_TOGGLE; break;
+   47:             case 3: action.event = MidiEvent::LATENCY_CYCLE; break;
+   48:             case 4: action.event = MidiEvent::PANIC_RESET; break;
+   49:             case 5: action.event = MidiEvent::TOGGLE_EFFECT; action.targetEffect = 99; break;
+   50:             case 6: action.event = MidiEvent::VOL_MODE_TOGGLE; break;
+   51:             case 11:
+   52:                 action.event = MidiEvent::EXPRESSION_UPDATE;
+   53:                 action.rawValue = (uint16_t)(data2 & 0x7F) * 128;
+   54:                 break;
+   55:             case 17: action.event = MidiEvent::STEP_TOE; break;
+   56:             case 18: action.event = MidiEvent::STEP_HEEL; break;
+   57:             case 7:  action.event = MidiEvent::TOGGLE_EFFECT; action.targetEffect = 9; break;
+   58:             case 8:  action.event = MidiEvent::TOGGLE_EFFECT; action.targetEffect = 1; break;
+   59:             case 9:  action.event = MidiEvent::TOGGLE_EFFECT; action.targetEffect = 2; break;
+   60:             case 10: action.event = MidiEvent::TOGGLE_EFFECT; action.targetEffect = 3; break;
+   61:             case 12: action.event = MidiEvent::TOGGLE_EFFECT; action.targetEffect = 4; break;
+   62:             case 13: action.event = MidiEvent::TOGGLE_EFFECT; action.targetEffect = 5; break;
+   63:             case 14: action.event = MidiEvent::TOGGLE_EFFECT; action.targetEffect = 6; break;
+   64:             case 15: action.event = MidiEvent::TOGGLE_EFFECT; action.targetEffect = 7; break;
+   65:             case 16: action.event = MidiEvent::TOGGLE_EFFECT; action.targetEffect = 8; break;
+   66:             case RoutingMidiCC::SWELL_POS:
+   67:             case RoutingMidiCC::FREEZE_MODE:
+   68:             case RoutingMidiCC::SYNTH_POS:
+   69:             case RoutingMidiCC::PAD_ROUTE:
+   70:             case RoutingMidiCC::VIB_TARGET:
+   71:             case RoutingMidiCC::CHORUS_OUT:
+   72:                 action.event = MidiEvent::ROUTING_UPDATE;
+   73:                 break;
+   74:             case 24: case 25: case 26: case 27: case 28:
+   75:                 action.event = MidiEvent::KNOB_UPDATE;
+   76:                 break;
+   77:             default:
+   78:                 action.event = MidiEvent::NONE;
+   79:                 break;
+   80:         }
+   81:         return action;
+   82:     }
+   83: 
+   84:     static inline void updateParameter(
+   85:         uint8_t cc, 
+   86:         uint8_t val, 
+   87:         int currentMode, 
+   88:         volatile float* effectMemory, 
+   89:         float fxParams[10][5], 
+   90:         volatile bool& lutNeedsUpdate, 
+   91:         std::atomic<bool>& dspNeedsCommit, 
+   92:         std::atomic<int>& feedbackIntervalIdx) 
+   93:     {
+   94:         int paramIdx = (int)cc - 24;
+   95:         if (paramIdx < 0 || paramIdx >= 5) return;
+   96:         
+   97:         int safeMode = (currentMode % 10 + 10) % 10;
+   98:         float normalizedVal = (float)(val & 0x7F) / 127.0f;
+   99:         bool lutChanged = false;
+  100:         
+  101:         {
+  102:             CriticalSectionGuard lock(paramMux);
+  103:             
+  104:             if (safeMode == 0 && paramIdx == 2) {
+  105:                 effectMemory[0] = roundf((normalizedVal * 48.0f) - 24.0f);
+  106:                 lutChanged = true;
+  107:             } 
+  108:             else if (safeMode == 0 && paramIdx == 3) {
+  109:                 effectMemory[1] = roundf((normalizedVal * 48.0f) - 24.0f);
+  110:                 lutChanged = true;
+  111:             } 
+  112:             else {
+  113:                 fxParams[safeMode][paramIdx] = normalizedVal;
+  114:             }
+  115:             
+  116:             if (safeMode == 2 && paramIdx == 0) {
+  117:                 int fbIdx = constrain((int)(normalizedVal * 4.99f), 0, 4);
+  118:                 feedbackIntervalIdx.store(fbIdx, std::memory_order_release);
+  119:                 lutChanged = true;
+  120:             }
+  121:         }
+  122:         
+  123:         if (lutChanged) {
+  124:             lutNeedsUpdate = true;
+  125:             asyncLutUpdateRequested.store(true, std::memory_order_release);
+  126:         }
+  127:         dspNeedsCommit.store(true, std::memory_order_release);
+  128:     }
+  129: };
+```
+
+### `src/control/PedalManager.h` (23212 bytes, 671 lines)
+```cpp
+    1: #pragma once
+    2: 
+    3: #include <Arduino.h>
+    4: #include <math.h>
+    5: #include "Config.h"
+    6: #if USE_ESP32S3_ADC_DMA
+    7:   #include "AdcDmaSampler.h"
+    8: #endif
+    9: 
+   10: // Legacy constants retained for compatibility with existing headers
+   11: const int TRS_UNPLUGGED_VOLTAGE = 4050;
+   12: const int TRS_PLUGGED_VOLTAGE   = 3900;
+   13: const int TRS_INSERTION_LOCKOUT = 300;
+   14: const int PEDAL_OUTER_DEADZONE  = static_cast<int>(PEDAL_OUTER_DEADZONE_F);
+   15: 
+   16: const int PB1_DEFAULT_MIN       = 0;
+   17: const int PB1_DEFAULT_MAX       = 3985;
+   18: const int PB2_DEFAULT_MIN       = 0;
+   19: const int PB2_DEFAULT_MAX       = 3985;
+   20: const int PB3_DEFAULT_MIN       = 0;
+   21: const int PB3_DEFAULT_MAX       = 3985;
+   22: const int PAR_DEFAULT_MIN       = 50;
+   23: const int PAR_DEFAULT_MAX       = 4000;
+   24: 
+   25: const int CENTER_MIDI_VAL       = 8192;
+   26: const int MAX_MIDI_VAL          = 16383;
+   27: const int MIN_MIDI_VAL          = 0;
+   28: const int DEADZONE_SIZE         = static_cast<int>(PEDAL_CENTER_DEADZONE_F);
+   29: 
+   30: struct PedalDspState {
+   31:   uint8_t  pin                = 0;
+   32:   bool     isBipolar          = true;   // true = spring-centered pitch bend (e.g. TOCOS RVQ28YS)
+   33:   bool     invertPolarity     = false;
+   34:   bool     hasUnplugPullup    = false;  // MUST remain false on J2/J3/J4 unless physical pull-up added
+   35: 
+   36:   // Calibration points in raw 12-bit float space (0.0f .. 4095.0f)
+   37:   // Defaults assume 470R top scaling resistor on 5k TOCOS RVQ28YS; override via NVS or startup auto-zero!
+   38:   float    rawMin             = 0.0f;
+   39:   float    rawCenter          = 1992.0f;
+   40:   float    rawMax             = 3985.0f;
+   41:   float    centerDeadzoneRaw  = PEDAL_CENTER_DEADZONE_F;
+   42:   float    outerDeadzoneRaw   = PEDAL_OUTER_DEADZONE_F;
+   43: 
+   44:   // Filter & output state
+   45:   bool     emaInitialized     = false;
+   46:   float    emaFast            = 1992.0f;
+   47:   float    emaOut             = 1992.0f;
+   48:   int32_t  stable14Bit        = 8192;   // 0..16383 (8192 = exact pitch-bend center)
+   49:   int32_t  stable7Bit         = 0;      // 0..127
+   50:   uint8_t  idleTicks          = MIDI_HYST_RELOCK_TICKS; // boots parked/locked
+   51: };
+   52: 
+   53: class PedalDspProcessor {
+   54: public:
+   55:   // Capture resting spring-return center at boot (average ~20-40 ms of DMA samples)
+   56:   // Call ONLY when user is not pressing the bipolar pedal at power-up, or from UI "Calibrate Center".
+   57:   static void captureCenter(PedalDspState& ch, float measuredRawCenter) {
+   58:     if (measuredRawCenter > 1200.0f && measuredRawCenter < 2900.0f) {
+   59:       ch.rawCenter      = measuredRawCenter;
+   60:       ch.emaFast        = measuredRawCenter;
+   61:       ch.emaOut         = measuredRawCenter;
+   62:       ch.emaInitialized = true;
+   63:       ch.stable14Bit    = 8192;
+   64:       ch.stable7Bit     = 64;
+   65:       ch.idleTicks      = MIDI_HYST_RELOCK_TICKS;
+   66:     }
+   67:   }
+   68: 
+   69:   // Feed one 5 ms DMA block-averaged float sample (0.0f .. 4095.0f).
+   70:   // Returns true if stable14Bit (for bipolar/14-bit) or stable7Bit (for 7-bit CC) changed cleanly.
+   71:   static bool updateChannel(PedalDspState& ch, float blockMeanRaw, bool& outChanged14Bit, bool& outChanged7Bit) {
+   72:     outChanged14Bit = false;
+   73:     outChanged7Bit  = false;
+   74: 
+   75:     // 1. Optional unplug safety reset (ONLY if jack has an actual pull-up resistor!)
+   76:     if (ch.hasUnplugPullup && blockMeanRaw >= PEDAL_UNPLUG_RAW_THRESHOLD) {
+   77:       int32_t safe14 = ch.isBipolar ? 8192 : 0;
+   78:       if (ch.stable14Bit != safe14) {
+   79:         ch.stable14Bit  = safe14;
+   80:         ch.stable7Bit   = safe14 >> 7;
+   81:         outChanged14Bit = true;
+   82:         outChanged7Bit  = true;
+   83:       }
+   84:       ch.idleTicks = MIDI_HYST_RELOCK_TICKS;
+   85:       return outChanged14Bit || outChanged7Bit;
+   86:     }
+   87: 
+   88:     // 2. Initialize dual-stage float EMA on first sample
+   89:     if (!ch.emaInitialized) {
+   90:       ch.emaFast        = blockMeanRaw;
+   91:       ch.emaOut         = blockMeanRaw;
+   92:       ch.emaInitialized = true;
+   93:     }
+   94: 
+   95:     // 3. Adaptive asymmetric float EMA:
+   96:     //    - Fast pre-filter tracks real foot velocity
+   97:     //    - Motion detector smoothly blends alpha between 0.06 (parked) and 0.45 (fast bend)
+   98:     ch.emaFast += 0.55f * (blockMeanRaw - ch.emaFast);
+   99:     float motion = fabsf(ch.emaFast - ch.emaOut);
+  100: 
+  101:     float t = (motion - PEDAL_EMA_MOTION_LO_RAW) /
+  102:               (PEDAL_EMA_MOTION_HI_RAW - PEDAL_EMA_MOTION_LO_RAW);
+  103:     if (t < 0.0f) t = 0.0f;
+  104:     if (t > 1.0f) t = 1.0f;
+  105: 
+  106:     float alpha = PEDAL_EMA_ALPHA_SLOW + t * (PEDAL_EMA_ALPHA_FAST - PEDAL_EMA_ALPHA_SLOW);
+  107:     ch.emaOut += alpha * (blockMeanRaw - ch.emaOut);
+  108: 
+  109:     // 4. Map smoothed float raw value -> continuous 14-bit value (0..16383)
+  110:     int32_t target14 = ch.isBipolar ? mapBipolar14Bit(ch, ch.emaOut)
+  111:                                     : mapUnipolar14Bit(ch, ch.emaOut);
+  112: 
+  113:     // 5. Velocity-gated dynamic breakout hysteresis (8 parked / 3 moving)
+  114:     //    WITH exact snap-to-endpoints and snap-to-center (8192)
+  115:     bool snapPoint = (target14 == 0) || (target14 == 16383) ||
+  116:                      (ch.isBipolar && target14 == 8192);
+  117: 
+  ... (491 middle lines omitted in --sliced mode) ...
+  609:         PedalDspProcessor::captureCenter(_pb1, static_cast<float>(cA));
+  610:         PedalDspProcessor::captureCenter(_pb2, static_cast<float>(cB));
+  611: 
+  612:         _unpluggedA = _pb1.hasUnplugPullup && (cA >= static_cast<int>(PEDAL_UNPLUG_RAW_THRESHOLD));
+  613:         _unpluggedB = _pb2.hasUnplugPullup && (cB >= static_cast<int>(PEDAL_UNPLUG_RAW_THRESHOLD));
+  614:         _unpluggedC = _pb3.hasUnplugPullup && (cC >= static_cast<int>(PEDAL_UNPLUG_RAW_THRESHOLD));
+  615:     }
+  616: 
+  617:     void triggerSystemRecovery() {
+  618:         _recoveryFrames = 50;
+  619:     }
+  620: 
+  621:     void resetToCenter() {
+  622:         _calA = CENTER_MIDI_VAL;
+  623:         _calB = CENTER_MIDI_VAL;
+  624:         _calC = CENTER_MIDI_VAL;
+  625:         _pb1.stable14Bit = CENTER_MIDI_VAL;
+  626:         _pb2.stable14Bit = CENTER_MIDI_VAL;
+  627:         _pb3.stable14Bit = CENTER_MIDI_VAL;
+  628:         _pb1.idleTicks = MIDI_HYST_RELOCK_TICKS;
+  629:         _pb2.idleTicks = MIDI_HYST_RELOCK_TICKS;
+  630:         _pb3.idleTicks = MIDI_HYST_RELOCK_TICKS;
+  631:         _lastMidiA = CENTER_MIDI_VAL;
+  632:         _lastMidiB = CENTER_MIDI_VAL;
+  633:         _lastMidiC = CENTER_MIDI_VAL;
+  634:     }
+  635: 
+  636:     // Legacy compatibility wrapper routing integer samples through the float DSP pipeline
+  637:     void process(int rawA, int rawB, int rawC, int rPar1, int rPar2, int rPar3, int rPar4, int rPar5, bool isVolumeMode, bool invertPB3) {
+  638:         const float rawPars[5] = {
+  639:             static_cast<float>(rPar1),
+  640:             static_cast<float>(rPar2),
+  641:             static_cast<float>(rPar3),
+  642:             static_cast<float>(rPar4),
+  643:             static_cast<float>(rPar5)
+  644:         };
+  645:         processFloat(static_cast<float>(rawA), static_cast<float>(rawB), static_cast<float>(rawC), rawPars, isVolumeMode, invertPB3);
+  646:     }
+  647: 
+  648:     int getCalA() const { return _calA; }
+  649:     int getCalB() const { return _calB; }
+  650:     int getCalC() const { return _calC; }
+  651:     int getCalPar(int index) const { return (index >= 0 && index < 5) ? _calPar[index] : 0; }
+  652: 
+  653:     bool hasChangedA() const { return _changedA; }
+  654:     bool hasChangedB() const { return _changedB; }
+  655:     bool hasChangedC() const { return _changedC; }
+  656:     bool hasChangedPar(int index) const { return (index >= 0 && index < 5) ? _changedPar[index] : false; }
+  657: 
+  658:     bool isUnpluggedA() const { return _unpluggedA; }
+  659:     bool isUnpluggedB() const { return _unpluggedB; }
+  660:     bool isUnpluggedC() const { return _unpluggedC; }
+  661: 
+  662:     void updateLastMidiA() { _lastMidiA = _calA; }
+  663:     void updateLastMidiB() { _lastMidiB = _calB; }
+  664:     void updateLastMidiC() { _lastMidiC = _calC; }
+  665:     void updateLastMidiPar(int index) { if (index >= 0 && index < 5) _lastMidiPar[index] = _calPar[index]; }
+  666: 
+  667:     int getLastMidiA() const { return _lastMidiA; }
+  668:     int getLastMidiB() const { return _lastMidiB; }
+  669:     int getLastMidiC() const { return _lastMidiC; }
+  670:     int getLastMidiPar(int index) const { return (index >= 0 && index < 5) ? _lastMidiPar[index] : 0; }
+  671: };
+```
+
+### `src/core/RoutingConfig.h` (9719 bytes, 237 lines)
+```cpp
+    1: #pragma once
+    2: 
+    3: #include <stdint.h>
+    4: #include <type_traits>
+    5: 
+    6: // ============================================================================
+    7: // Modular FX Routing Contract (Pitch Hub + Movable Blocks)
+    8: //
+    9: // IMPORTANT: Value 0 for EVERY enum MUST match the original factory firmware
+   10: // topology so zero-initialized / memset DSPCoreState instances boot cleanly
+   11: // with identical baseline signal routing.
+   12: // ============================================================================
+   13: 
+   14: enum class SwellPosition : uint8_t {
+   15:   POST_MIXDOWN = 0,  // Factory default: Master VCA after soft-clipper
+   16:   PRE_FX_INPUT = 1,  // Start of chain (inBuf), raw inSample still drives envBuf
+   17:   POST_FREEZE  = 2   // Between Freeze and Anchored Pitch Hub (delayIn)
+   18: };
+   19: 
+   20: enum class FreezeRouteMode : uint8_t {
+   21:   POST_SYNTH_SERIAL = 0,  // Factory default: Serial after Synth, feeds delayIn
+   22:   PRE_SYNTH_SERIAL  = 1,  // Serial before Synth
+   23:   PARALLEL_DRONE    = 2   // Live guitar feeds Pitch Hub; frozen pad routes to mixdown
+   24: };
+   25: 
+   26: enum class SynthPosition : uint8_t {
+   27:   PRE_FREEZE        = 0,  // Factory default: First serial audio FX on inBuf
+   28:   POST_FREEZE       = 1,  // Serial after Freeze on delayIn
+   29:   POST_WHAMMY_VOICE = 2   // Post-Whammy voice tap (w1Buf) before Pad LPF
+   30: };
+   31: 
+   32: enum class PadSourceTap : uint8_t {
+   33:   WHAMMY_W1  = 0,  // Factory default: Filters w1Buf (Whammy + Vibrato)
+   34:   CLEAN_DRY  = 1,  // Filters latency-aligned dryBuf
+   35:   HARMONY_W2 = 2   // Filters w2Buf (Harmony voice)
+   36: };
+   37: 
+   38: enum class PadEnvScope : uint8_t {
+   39:   GLOBAL_INBUF    = 0,  // Factory default: Gates inBuf pre-Freeze
+   40:   PAD_BRANCH_ONLY = 1   // Gates only the Pad branch without dulling dry/whammy attack
+   41: };
+   42: 
+   43: enum class VibratoTarget : uint8_t {
+   44:   WHAMMY_ONLY      = 0,  // Factory default: Modulates spd1 only
+   45:   GLOBAL_PITCH_BUS = 1,  // Modulates Whammy + Harmony + Feedback pitch multiplier
+   46:   HARMONY_ONLY     = 2   // Modulates spd2 only
+   47: };
+   48: 
+   49: enum class ChorusOutputMode : uint8_t {
+   50:   SHARED_DIFFUSER = 0,  // Factory default: Shares 1024-smp all-pass diffuser with Pad
+   51:   DIRECT_MIXDOWN  = 1   // Routes w3Buf directly to mixdown, bypassing shared diffuser
+   52: };
+   53: 
+   54: // Unassigned BLE-MIDI CC numbers reserved for Modular FX Routing
+   55: namespace RoutingMidiCC {
+   56:   static constexpr uint8_t SWELL_POS   = 20;
+   57:   static constexpr uint8_t FREEZE_MODE = 21;
+   58:   static constexpr uint8_t SYNTH_POS   = 22;
+   59:   static constexpr uint8_t PAD_ROUTE   = 23;
+   60:   static constexpr uint8_t VIB_TARGET  = 29;
+   61:   static constexpr uint8_t CHORUS_OUT  = 30;
+   62: }
+   63: 
+   64: // Fixed 8-byte POD struct embedded inside DSPCoreState._padding
+   65: struct FxRoutingState {
+   66:   uint8_t swellPos;      // SwellPosition
+   67:   uint8_t freezeMode;    // FreezeRouteMode
+   68:   uint8_t synthPos;      // SynthPosition
+   69:   uint8_t padSource;     // PadSourceTap
+   70:   uint8_t padEnvScope;   // PadEnvScope
+   71:   uint8_t vibTarget;     // VibratoTarget
+   72:   uint8_t chorusOut;     // ChorusOutputMode
+   73:   uint8_t routingFlags;  // Reserved for future flags (must be 0)
+   74: };
+   75: 
+   76: static_assert(sizeof(FxRoutingState) == 8,
+   77:               "FxRoutingState must be exactly 8 bytes to preserve DSPCoreState alignment");
+   78: static_assert(std::is_trivially_copyable<FxRoutingState>::value,
+   79:               "FxRoutingState must be trivially copyable for double-buffered DSPCoreState");
+   80: 
+   81: inline FxRoutingState makeDefaultFxRouting() {
+   82:   FxRoutingState r = {0, 0, 0, 0, 0, 0, 0, 0};
+   83:   return r;
+   84: }
+   85: 
+   86: inline void sanitizeFxRouting(FxRoutingState& r) {
+   87:   if (r.swellPos > static_cast<uint8_t>(SwellPosition::POST_FREEZE)) {
+   88:     r.swellPos = static_cast<uint8_t>(SwellPosition::POST_MIXDOWN);
+   89:   }
+   90:   if (r.freezeMode > static_cast<uint8_t>(FreezeRouteMode::PARALLEL_DRONE)) {
+   91:     r.freezeMode = static_cast<uint8_t>(FreezeRouteMode::POST_SYNTH_SERIAL);
+   92:   }
+   93:   if (r.synthPos > static_cast<uint8_t>(SynthPosition::POST_WHAMMY_VOICE)) {
+   94:     r.synthPos = static_cast<uint8_t>(SynthPosition::PRE_FREEZE);
+   95:   }
+   96:   if (r.padSource > static_cast<uint8_t>(PadSourceTap::HARMONY_W2)) {
+   97:     r.padSource = static_cast<uint8_t>(PadSourceTap::WHAMMY_W1);
+   98:   }
+   99:   if (r.padEnvScope > static_cast<uint8_t>(PadEnvScope::PAD_BRANCH_ONLY)) {
+  100:     r.padEnvScope = static_cast<uint8_t>(PadEnvScope::GLOBAL_INBUF);
+  101:   }
+  102:   if (r.vibTarget > static_cast<uint8_t>(VibratoTarget::HARMONY_ONLY)) {
+  103:     r.vibTarget = static_cast<uint8_t>(VibratoTarget::WHAMMY_ONLY);
+  104:   }
+  105:   if (r.chorusOut > static_cast<uint8_t>(ChorusOutputMode::DIRECT_MIXDOWN)) {
+  106:     r.chorusOut = static_cast<uint8_t>(ChorusOutputMode::SHARED_DIFFUSER);
+  107:   }
+  108:   r.routingFlags = 0;
+  109: }
+  110: 
+  111: inline bool fxRoutingEquals(const FxRoutingState& a, const FxRoutingState& b) {
+  112:   return a.swellPos == b.swellPos &&
+  113:          a.freezeMode == b.freezeMode &&
+  114:          a.synthPos == b.synthPos &&
+  115:          a.padSource == b.padSource &&
+  116:          a.padEnvScope == b.padEnvScope &&
+  117:          a.vibTarget == b.vibTarget &&
+  ... (57 middle lines omitted in --sliced mode) ...
+  175: //   0..21  (0)   -> WHAMMY_W1  + GLOBAL_INBUF (default)
+  176: //  22..42  (32)  -> CLEAN_DRY  + GLOBAL_INBUF
+  177: //  43..63  (53)  -> HARMONY_W2 + GLOBAL_INBUF
+  178: //  64..84  (74)  -> WHAMMY_W1  + PAD_BRANCH_ONLY
+  179: //  85..105 (95)  -> CLEAN_DRY  + PAD_BRANCH_ONLY
+  180: // 106..127 (127) -> HARMONY_W2 + PAD_BRANCH_ONLY
+  181: inline void decodePadRouteCC(uint8_t ccVal, uint8_t& outTap, uint8_t& outEnvScope) {
+  182:   if (ccVal <= 21) {
+  183:     outTap = static_cast<uint8_t>(PadSourceTap::WHAMMY_W1);
+  184:     outEnvScope = static_cast<uint8_t>(PadEnvScope::GLOBAL_INBUF);
+  185:   } else if (ccVal <= 42) {
+  186:     outTap = static_cast<uint8_t>(PadSourceTap::CLEAN_DRY);
+  187:     outEnvScope = static_cast<uint8_t>(PadEnvScope::GLOBAL_INBUF);
+  188:   } else if (ccVal <= 63) {
+  189:     outTap = static_cast<uint8_t>(PadSourceTap::HARMONY_W2);
+  190:     outEnvScope = static_cast<uint8_t>(PadEnvScope::GLOBAL_INBUF);
+  191:   } else if (ccVal <= 84) {
+  192:     outTap = static_cast<uint8_t>(PadSourceTap::WHAMMY_W1);
+  193:     outEnvScope = static_cast<uint8_t>(PadEnvScope::PAD_BRANCH_ONLY);
+  194:   } else if (ccVal <= 105) {
+  195:     outTap = static_cast<uint8_t>(PadSourceTap::CLEAN_DRY);
+  196:     outEnvScope = static_cast<uint8_t>(PadEnvScope::PAD_BRANCH_ONLY);
+  197:   } else {
+  198:     outTap = static_cast<uint8_t>(PadSourceTap::HARMONY_W2);
+  199:     outEnvScope = static_cast<uint8_t>(PadEnvScope::PAD_BRANCH_ONLY);
+  200:   }
+  201: }
+  202: 
+  203: inline uint8_t encodePadRouteCC(uint8_t tap, uint8_t envScope) {
+  204:   const bool localEnv = (envScope == static_cast<uint8_t>(PadEnvScope::PAD_BRANCH_ONLY));
+  205:   switch (static_cast<PadSourceTap>(tap)) {
+  206:     case PadSourceTap::CLEAN_DRY:  return localEnv ? 95 : 32;
+  207:     case PadSourceTap::HARMONY_W2: return localEnv ? 127 : 53;
+  208:     case PadSourceTap::WHAMMY_W1:
+  209:     default:                       return localEnv ? 74 : 0;
+  210:   }
+  211: }
+  212: 
+  213: // CC 29: 0..42 = WHAMMY_ONLY, 43..84 = GLOBAL_PITCH_BUS, 85..127 = HARMONY_ONLY
+  214: inline VibratoTarget decodeVibratoTargetCC(uint8_t ccVal) {
+  215:   if (ccVal <= 42) return VibratoTarget::WHAMMY_ONLY;
+  216:   if (ccVal <= 84) return VibratoTarget::GLOBAL_PITCH_BUS;
+  217:   return VibratoTarget::HARMONY_ONLY;
+  218: }
+  219: 
+  220: inline uint8_t encodeVibratoTargetCC(uint8_t target) {
+  221:   switch (static_cast<VibratoTarget>(target)) {
+  222:     case VibratoTarget::GLOBAL_PITCH_BUS: return 64;
+  223:     case VibratoTarget::HARMONY_ONLY:     return 127;
+  224:     case VibratoTarget::WHAMMY_ONLY:
+  225:     default:                              return 0;
+  226:   }
+  227: }
+  228: 
+  229: // CC 30: 0..63 = SHARED_DIFFUSER, 64..127 = DIRECT_MIXDOWN
+  230: inline ChorusOutputMode decodeChorusOutputCC(uint8_t ccVal) {
+  231:   return (ccVal >= 64) ? ChorusOutputMode::DIRECT_MIXDOWN
+  232:                        : ChorusOutputMode::SHARED_DIFFUSER;
+  233: }
+  234: 
+  235: inline uint8_t encodeChorusOutputCC(uint8_t mode) {
+  236:   return (mode == static_cast<uint8_t>(ChorusOutputMode::DIRECT_MIXDOWN)) ? 127 : 0;
+  237: }
 ```
 

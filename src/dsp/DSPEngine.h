@@ -8,6 +8,7 @@
 #include "dsps_add.h"
 #include "dsps_biquad.h"
 #include "FX_Swell.h"
+#include "RoutingConfig.h"
 
 #define SRAM_PITCH_BUF_SIZE 8192
 #define SRAM_PITCH_BUF_MASK 0x1FFF
@@ -155,7 +156,8 @@ public:
         float vol_alpha, float& input_dc_offset, float& inputEnvelope, 
         float& localSwellGain, float& smoothedVolGain, float& currentPitch, 
         float targetPitch, float portamentoCoeff, float* envBuf, float* masterGainBuf, 
-        float* inBuf, float* fzOutBuf) 
+        float* inBuf, float* fzOutBuf,
+        uint8_t swellPos = 0, float* swellGainBuf = nullptr) 
     {
         if (__builtin_expect(isNonFinite(input_dc_offset), 0)) input_dc_offset = 0.0f;
         if (__builtin_expect(isNonFinite(inputEnvelope), 0)) inputEnvelope = 0.0f;
@@ -179,9 +181,20 @@ public:
             FX_Swell::process(swellActive, localEnv, p_sw_thr, p_sw_att, p_sw_rel, srScale, localSwell);
             localSmVol = __builtin_fmaf(localVolGain, vol_alpha, __builtin_fmaf(localSmVol, (1.0f - vol_alpha), 1e-9f));
             
-            envBuf[i] = localEnv; 
-            masterGainBuf[i] = localSwell * localSmVol;
-            inBuf[i] = inSample; 
+            envBuf[i] = localEnv;
+            if (swellPos == static_cast<uint8_t>(SwellPosition::PRE_FX_INPUT)) {
+                masterGainBuf[i] = localSmVol;
+                inBuf[i] = inSample * localSwell;
+                if (swellGainBuf) swellGainBuf[i] = 1.0f;
+            } else if (swellPos == static_cast<uint8_t>(SwellPosition::POST_FREEZE)) {
+                masterGainBuf[i] = localSmVol;
+                inBuf[i] = inSample;
+                if (swellGainBuf) swellGainBuf[i] = localSwell;
+            } else {
+                masterGainBuf[i] = localSwell * localSmVol;
+                inBuf[i] = inSample;
+                if (swellGainBuf) swellGainBuf[i] = 1.0f;
+            }
             fzOutBuf[i] = 0.0f;
         }
         

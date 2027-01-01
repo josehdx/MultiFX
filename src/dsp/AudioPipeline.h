@@ -21,6 +21,7 @@ private:
     static inline int freezeWriteIdxVar = 0, freezePlayCounterVar = 0, freezeStartIdxVar = 0, activeFreezeLength = 96000;
     static inline float c_fx[10][5] = {0.0f};
     static inline int c_lat = 0, c_act = 0;
+    alignas(64) static inline float swellGainBuf[HOP_SIZE] = {0.0f};
     static inline bool c_w = true, c_fz = false, c_fb = false, c_hr = false, c_cp = false, c_sy = false, c_pd = false, c_ch = false, c_sw = false, c_vb = false;
     static inline float c_vg = 1.0f;
     static constexpr float normFactor = 1.0f / 2147483648.0f;
@@ -57,6 +58,25 @@ public:
     }
 
     static inline __attribute__((always_inline)) void processBlock(int framesRead, DSPCoreState* activeDSP) {
+        if (__builtin_expect(routingFilterResetRequested.exchange(false, std::memory_order_acq_rel), 0)) {
+            synthEnv = 0.0f; synthFilter = 0.0f; synthBandpass = 0.0f;
+            padEnv = 0.0f; padVectorFilter.reset(); lastPadCutoff = -1.0f;
+            apfNeedsClear = true; diffuserIdx = 0;
+            if (diffuserBuf) memset(diffuserBuf, 0, 1024 * sizeof(float));
+        }
+        const FxRoutingState route = activeDSP->routing;
+        const bool freezeParallelDrone = (route.freezeMode == static_cast<uint8_t>(FreezeRouteMode::PARALLEL_DRONE));
+        const bool freezePreSynth = (route.freezeMode == static_cast<uint8_t>(FreezeRouteMode::PRE_SYNTH_SERIAL));
+        const bool synthPreFreeze = (route.synthPos == static_cast<uint8_t>(SynthPosition::PRE_FREEZE)) && !freezePreSynth;
+        const bool synthPostFreeze = (route.synthPos == static_cast<uint8_t>(SynthPosition::POST_FREEZE)) || ((route.synthPos == static_cast<uint8_t>(SynthPosition::PRE_FREEZE)) && freezePreSynth);
+        const bool synthPostWhammy = (route.synthPos == static_cast<uint8_t>(SynthPosition::POST_WHAMMY_VOICE));
+        const bool swellPostFreeze = (route.swellPos == static_cast<uint8_t>(SwellPosition::POST_FREEZE));
+        const bool padEnvBranchOnly = (route.padEnvScope == static_cast<uint8_t>(PadEnvScope::PAD_BRANCH_ONLY));
+        const bool vibOnWhammy = (route.vibTarget == static_cast<uint8_t>(VibratoTarget::WHAMMY_ONLY)) || (route.vibTarget == static_cast<uint8_t>(VibratoTarget::GLOBAL_PITCH_BUS));
+        const bool vibOnHarmony = (route.vibTarget == static_cast<uint8_t>(VibratoTarget::GLOBAL_PITCH_BUS)) || (route.vibTarget == static_cast<uint8_t>(VibratoTarget::HARMONY_ONLY));
+        const bool vibOnGlobal = (route.vibTarget == static_cast<uint8_t>(VibratoTarget::GLOBAL_PITCH_BUS));
+        const bool chorusDirect = (route.chorusOut == static_cast<uint8_t>(ChorusOutputMode::DIRECT_MIXDOWN));
+        const int localMonoAlgo = monoPolyAlgo.load(std::memory_order_relaxed);
         float sr = (float)currentSampleRate.load(std::memory_order_relaxed);
         float srScale = 48000.0f / sr;
 
@@ -133,7 +153,8 @@ public:
         int halfWindow=(int)currentWindowSize/2; 
         
         bool activeGroup = c_w || localMonoPolyActive || harmActive || chorusActive || feedbackActive || synthActive || padActive || frzActive || vibratoActive || capoActive;
-        bool dryGroup = chorusActive || padActive || frzActive || feedbackActive || (localFrzRamp > 0.0f) || (localFbRamp > 0.0f);
+        const bool frzInDryGroup = !freezeParallelDrone && (frzActive || (localFrzRamp > 0.0f));
+        bool dryGroup = chorusActive || padActive || frzInDryGroup || feedbackActive || (localFbRamp > 0.0f);
         bool repeatGroup = capoActive || synthActive || vibratoActive || padActive || harmActive;
         
         float g_base=0.0f; if(dryGroup) { if(!repeatGroup) g_base=0.4f; } else if(harmActive) g_base=0.5f; else g_base=1.0f; 
@@ -142,11 +163,14 @@ public:
         
         bool padIsAudible = padActive || (fabsf(padVectorFilter.delay_state[0]) > 0.001f);
         float g_pad = padIsAudible ? p_pd_mix : 0.0f;
-        float g_frz = (!frzActive && localFrzRamp > 0.0f) ? 0.5f : 0.0f;
+        float g_frz = freezeParallelDrone
+            ? ((frzActive || localFrzRamp > 0.0f) ? 0.5f : 0.0f)
+            : ((!frzActive && localFrzRamp > 0.0f) ? 0.5f : 0.0f);
         float g_fb  = (feedbackActive || localFbRamp > 0.0f) ? 0.6f : 0.0f;
         
-        float g_whammy = (c_w || localMonoPolyActive) ? p_w_wet : 0.0f;
-        float g_dry    = (c_w || localMonoPolyActive) ? p_w_dry : 1.0f;
+        const bool useW1ForPostSynth = synthActive && synthPostWhammy && !c_w && !localMonoPolyActive;
+        float g_whammy = (c_w || localMonoPolyActive) ? p_w_wet : (useW1ForPostSynth ? 1.0f : 0.0f);
+        float g_dry    = (c_w || localMonoPolyActive) ? p_w_dry : (useW1ForPostSynth ? 0.0f : 1.0f);
         
         float vol_alpha=0.01f*srScale, envRetain=powf(0.99f,srScale), envAttack=1.0f-envRetain;
 
@@ -168,10 +192,10 @@ public:
         
         float peakInputVal=0.0f, peakOutputVal=0.0f;
         
-        DSPEngine::processInput(framesRead, i2s_in_block, normFactor, dc_alpha, envRetain, envAttack, p_sw_thr, p_sw_att, p_sw_rel, srScale, swellActive, localVolGain, vol_alpha, input_dc_offset, inputEnvelope, localSwellGain, smoothedVolGain, currentPitch, targetPitch, portamentoCoeff, envBuf, masterGainBuf, inBuf, fzOutBuf);
+        DSPEngine::processInput(framesRead, i2s_in_block, normFactor, dc_alpha, envRetain, envAttack, p_sw_thr, p_sw_att, p_sw_rel, srScale, swellActive, localVolGain, vol_alpha, input_dc_offset, inputEnvelope, localSwellGain, smoothedVolGain, currentPitch, targetPitch, portamentoCoeff, envBuf, masterGainBuf, inBuf, fzOutBuf, route.swellPos, swellGainBuf);
         
-        if(__builtin_expect(synthActive, 0)) for(int i=0; i<framesRead; i++) FX_Synth::process(synthActive, envBuf[i], p_sy_att, p_sy_rel, p_sy_flt, p_sy_mix, srScale, LUTManager::synthLUT, inBuf[i], synthEnv, synthFilter, synthBandpass);
-        if(__builtin_expect(padActive, 0)) for(int i=0; i<framesRead; i++) FX_Pad::processEnv(padActive, envBuf[i], srScale, padEnv, inBuf[i]);
+        if(__builtin_expect(synthActive && synthPreFreeze, 0)) for(int i=0; i<framesRead; i++) FX_Synth::process(synthActive, envBuf[i], p_sy_att, p_sy_rel, p_sy_flt, p_sy_mix, srScale, LUTManager::synthLUT, inBuf[i], synthEnv, synthFilter, synthBandpass);
+        if(__builtin_expect(padActive && !padEnvBranchOnly, 0)) for(int i=0; i<framesRead; i++) FX_Pad::processEnv(padActive, envBuf[i], srScale, padEnv, inBuf[i]);
         
         for(int i=0; i<framesRead; i++) {
             float procSample=inBuf[i];
@@ -179,7 +203,15 @@ public:
             if(__builtin_expect(apfNeedsClear, 0)) { memset(LUTManager::apf1Buffer,0,1009*sizeof(float)); memset(LUTManager::apf2Buffer,0,863*sizeof(float)); apf1Idx=0; apf2Idx=0; apfNeedsClear=false; }
             FX_Freeze::process(frzActive, procSample, p_fz_att, p_fz_rel, srScale, p_fz_apf, activeInvFreqLength, activeFreezeLength, freezeLength, LUTManager::hannLUT, freezeBuffer, LUTManager::apf1Buffer, LUTManager::apf2Buffer, freezeWriteIdxVar, freezePlayCounterVar, freezeStartIdxVar, localFrzRamp, fzOutBuf[i], apf1Idx, apf2Idx);
             
-            float delayIn=(localFrzRamp>0.0f)?__builtin_fmaf(procSample, (1.0f-localFrzRamp), fzOutBuf[i]):procSample;
+            float delayIn = freezeParallelDrone
+                ? procSample
+                : ((localFrzRamp > 0.0f) ? __builtin_fmaf(procSample, (1.0f - localFrzRamp), fzOutBuf[i]) : procSample);
+            if (__builtin_expect(synthActive && synthPostFreeze, 0)) {
+                FX_Synth::process(synthActive, envBuf[i], p_sy_att, p_sy_rel, p_sy_flt, p_sy_mix, srScale, LUTManager::synthLUT, delayIn, synthEnv, synthFilter, synthBandpass);
+            }
+            if (__builtin_expect(swellPostFreeze, 0)) {
+                delayIn *= swellGainBuf[i];
+            }
             cross_lp1 = DSPEngine::AntiDenormal(cross_lp1 + cross_alpha * (delayIn - cross_lp1));
             cross_lp2 = DSPEngine::AntiDenormal(cross_lp2 + cross_alpha * (cross_lp1 - cross_lp2));
             
@@ -189,16 +221,20 @@ public:
             sramPitchLow[sramWriteIdx] = (int16_t)(__builtin_fmaxf(-1.0f,__builtin_fminf(lowBand,1.0f))*32767.0f);
             sramPitchHigh[sramWriteIdx] = (int16_t)(__builtin_fmaxf(-1.0f,__builtin_fminf(highBand,1.0f))*32767.0f);
             
-            float spd1 = FX_Vibrato::getSpd(vibratoActive, currentPitch, localVibPhase, LUTManager::globalVibratoPhaseInc.load(std::memory_order_relaxed), p_vb_dep, LUTManager::lfoLUT);
-            float spd2 = FX_Harmony::getSpd(currentPitch, LUTManager::globalHarmRatio.load(std::memory_order_relaxed));
-            float spd3 = FX_Chorus::getSpd(chorusActive, currentPitch, LUTManager::globalChorusRatio.load(std::memory_order_relaxed), localChoPhase, chorusPhaseIncr, LUTManager::lfoLUT);
+            float vibPitch = FX_Vibrato::getSpd(vibratoActive, currentPitch, localVibPhase, LUTManager::globalVibratoPhaseInc.load(std::memory_order_relaxed), p_vb_dep, LUTManager::lfoLUT);
+            float spd1 = vibOnWhammy ? vibPitch : currentPitch;
+            float harmPitchIn = vibOnHarmony ? vibPitch : currentPitch;
+            float globalPitchIn = vibOnGlobal ? vibPitch : currentPitch;
+            float spd2 = FX_Harmony::getSpd(harmPitchIn, LUTManager::globalHarmRatio.load(std::memory_order_relaxed));
+            float spd3 = FX_Chorus::getSpd(chorusActive, globalPitchIn, LUTManager::globalChorusRatio.load(std::memory_order_relaxed), localChoPhase, chorusPhaseIncr, LUTManager::lfoLUT);
             float spd4 = 1.0f, spd5 = 1.0f;
             float w4 = 0.0f, w5 = 0.0f;
             
             if (__builtin_expect(localMonoPolyActive, 0)) {
+                const float monoPitchIn = (vibOnWhammy && localMonoAlgo != 4) ? vibPitch : currentPitch;
                 monoPolyEngine.process(
                     delayIn, 
-                    currentPitch,
+                    monoPitchIn,
                     w1Buf[i],
                     dryBuf[i],
                     c_fx[0][0],
@@ -224,7 +260,9 @@ public:
                 w1Buf[i] = dampState;
             }
             
-            FX_Feedback::process(feedbackActive, srScale, p_fb_drv, fbHpfCoeff, fbLpfCoeff, fbLpfRetain, LUTManager::globalFbRatio.load(std::memory_order_relaxed), currentPitch, LUTManager::lfoLUT, localFbPhase, feedbackPhaseIncr, wowRng, wowState, spd4, spd5, w4, w5, envBuf[i], localFbRamp, fzOutBuf[i], frzActive, localFrzRamp, localFbHpf, feedbackFilterVar, fbDelayBuffer, delaySamples, fbDelayWriteIdx, fbOutNode);
+            const bool fbUsesFreeze = !freezeParallelDrone && frzActive;
+            const float fbFrzRamp = freezeParallelDrone ? 0.0f : localFrzRamp;
+            FX_Feedback::process(feedbackActive, srScale, p_fb_drv, fbHpfCoeff, fbLpfCoeff, fbLpfRetain, LUTManager::globalFbRatio.load(std::memory_order_relaxed), globalPitchIn, LUTManager::lfoLUT, localFbPhase, feedbackPhaseIncr, wowRng, wowState, spd4, spd5, w4, w5, envBuf[i], localFbRamp, fzOutBuf[i], fbUsesFreeze, fbFrzRamp, localFbHpf, feedbackFilterVar, fbDelayBuffer, delaySamples, fbDelayWriteIdx, fbOutNode);
 
             w2Buf[i]=0.0f;
             if(__builtin_expect(harmActive, 0)) {
@@ -256,13 +294,41 @@ public:
             for (int i = 0; i < HOP_SIZE; i++) delayBuffer[(targetPsramIdx + i) & BUFFER_MASK] = sramDryBlock[i];
         }
         
+        if (__builtin_expect(synthActive && synthPostWhammy, 0)) {
+            for (int i = 0; i < framesRead; i++) {
+                FX_Synth::process(synthActive, envBuf[i], p_sy_att, p_sy_rel, p_sy_flt, p_sy_mix, srScale, LUTManager::synthLUT, w1Buf[i], synthEnv, synthFilter, synthBandpass);
+            }
+        }
+
         if (__builtin_expect(padActive, 0)) {
             float padCutoff = __builtin_fmaxf(150.0f, (1.0f - p_pd_sm) * 12000.0f);
             if (fabsf(padCutoff - lastPadCutoff) > 10.0f) { padVectorFilter.setLPF(padCutoff, sr); lastPadCutoff = padCutoff; }
-            padVectorFilter.process(w1Buf, padFilterBuf, framesRead);
+            float* padSrcBuf = w1Buf;
+            if (route.padSource == static_cast<uint8_t>(PadSourceTap::CLEAN_DRY)) {
+                padSrcBuf = dryBuf;
+            } else if (route.padSource == static_cast<uint8_t>(PadSourceTap::HARMONY_W2)) {
+                padSrcBuf = w2Buf;
+            }
+            padVectorFilter.process(padSrcBuf, padFilterBuf, framesRead);
+            if (padEnvBranchOnly) {
+                for (int i = 0; i < framesRead; i++) {
+                    FX_Pad::processEnv(true, envBuf[i], srScale, padEnv, padFilterBuf[i]);
+                }
+            }
         } else { memset(padFilterBuf, 0, framesRead * sizeof(float)); }
         
-        for(int i = 0; i < framesRead; i++) FX_Pad::processDiffuser(chorusActive, padActive, padFilterBuf[i], w3Buf[i], diffuserBuf, diffuserIdx, w3Buf[i], padFilterBuf[i]);
+        if (chorusDirect) {
+            if (__builtin_expect(padActive, 0)) {
+                float dummyW3 = 0.0f;
+                for (int i = 0; i < framesRead; i++) {
+                    FX_Pad::processDiffuser(false, true, padFilterBuf[i], 0.0f, diffuserBuf, diffuserIdx, dummyW3, padFilterBuf[i]);
+                }
+            }
+        } else {
+            for (int i = 0; i < framesRead; i++) {
+                FX_Pad::processDiffuser(chorusActive, padActive, padFilterBuf[i], w3Buf[i], diffuserBuf, diffuserIdx, w3Buf[i], padFilterBuf[i]);
+            }
+        }
         
         DSPEngine::mixdownAndOutput(framesRead, activeGroup, localFrzRamp, localFbRamp, g_whammy, g_dry, g_base, g_w2, g_w3, g_pad, g_frz, g_fb, padFilterBuf, dryBuf, w1Buf, w2Buf, w3Buf, fzOutBuf, fbOutBuf, sMixBuf, masterGainBuf, inBuf, i2s_out_block, peakInputVal, peakOutputVal);
         

@@ -5,6 +5,7 @@
 #include <TFT_eSPI.h>
 #include <Arduino.h>
 #include <math.h>
+#include "RoutingConfig.h"
 
 extern char lastMidiDebug[64];
 extern char bleEventDebug[64];
@@ -40,6 +41,11 @@ struct DisplayData {
     int latencyMode;
     
     bool isKnobEditMode;
+    bool isChainEditMode;
+    bool chainEditDirty;
+    uint8_t chainEditSlot;
+    FxRoutingState routing;
+    FxRoutingState draftRouting;
     bool showBleWarning;
     bool showSavingScreen;
     bool showKnobModeScreen;
@@ -80,6 +86,7 @@ private:
     bool lastMonoPolyActive = false;
     bool lastVolumeMode = false;
     int lastMonoPolyAlgo = -1;
+    bool lastChainEditMode = false;
     
     int bootLogY = 8;
 
@@ -136,6 +143,11 @@ private:
     }
 
     bool checkIsDirty(const DisplayData& d) {
+        if (d.isChainEditMode != cache.isChainEditMode ||
+            d.chainEditDirty != cache.chainEditDirty ||
+            d.chainEditSlot != cache.chainEditSlot ||
+            !fxRoutingEquals(d.routing, cache.routing) ||
+            !fxRoutingEquals(d.draftRouting, cache.draftRouting)) return true;
         if (strcmp(lastMidiDebug, cachedMidiDebug) != 0 ||
             strcmp(bleEventDebug, cachedBleEvent) != 0 ||
             strcmp(bleScanDebug, cachedBleScan) != 0 ||
@@ -257,7 +269,8 @@ public:
 
         if (d.isMonoPolyActive != lastMonoPolyActive ||
             (d.isMonoPolyActive && monoAlgo != lastMonoPolyAlgo) ||
-            d.isVolumeMode != lastVolumeMode) {
+            d.isVolumeMode != lastVolumeMode ||
+            d.isChainEditMode != lastChainEditMode) {
             lastRenderMode = -1; 
         }
 
@@ -285,7 +298,10 @@ public:
             
             const char* currentNames[5];
             
-            if (d.isMonoPolyActive && d.activeMode == 0) {
+            static const char* CHAIN_LABELS[5] = {"SW", "SY", "FZ", "PD", "HUB"};
+            if (d.isChainEditMode) {
+                for (int i = 0; i < 5; i++) currentNames[i] = CHAIN_LABELS[i];
+            } else if (d.isMonoPolyActive && d.activeMode == 0) {
                 for (int i = 0; i < 5; i++) currentNames[i] = MONO_LABELS[monoAlgo][i];
             } else {
                 int actMode = d.activeMode % 10;
@@ -300,6 +316,7 @@ public:
             lastMonoPolyActive = d.isMonoPolyActive;
             lastMonoPolyAlgo = monoAlgo;
             lastVolumeMode = d.isVolumeMode;
+            lastChainEditMode = d.isChainEditMode;
         }
 
         spr.pushImage(0, 0, 320, 170, (uint16_t*)bgSpr.getPointer());
@@ -318,7 +335,10 @@ public:
         spr.setTextDatum(TC_DATUM);
         char headerBuf[64];
         
-        if (d.isVolumeMode) {
+        if (d.isChainEditMode) {
+            spr.setTextColor(d.chainEditDirty ? TFT_ORANGE : TFT_CYAN, TFT_BLACK);
+            snprintf(headerBuf, sizeof(headerBuf), d.chainEditDirty ? "CHAIN EDIT* [B+K2 OK]" : "CHAIN EDIT [B+K2 OK]");
+        } else if (d.isVolumeMode) {
             spr.setTextColor(TFT_ORANGE, TFT_BLACK);
             snprintf(headerBuf, sizeof(headerBuf), "*** VOLUME MODE ***");
         } else if (d.isMonoPolyActive && d.activeMode == 0) {
@@ -331,7 +351,10 @@ public:
         spr.drawString(headerBuf, 160, 2, 2);
         
         spr.setTextDatum(TR_DATUM);
-        if (d.isKnobEditMode) {
+        if (d.isKnobEditMode && d.isChainEditMode) {
+            spr.setTextColor(TFT_CYAN, TFT_BLACK);
+            spr.drawString("CHAIN", 318, 2, 2);
+        } else if (d.isKnobEditMode) {
             spr.setTextColor(DISP_COLOR_OFF, TFT_BLACK);
             spr.drawString("KNOB MODE", 318, 2, 2);
         } else {
@@ -378,7 +401,41 @@ public:
             bool isBip = false;
             float pNorm = d.paramVals[i];
             
-            if (d.isMonoPolyActive && d.activeMode == 0 && i == 0) {
+            if (d.isChainEditMode) {
+                const FxRoutingState& dr = d.draftRouting;
+                isBip = false;
+                if (i == 0) {
+                    static const char* kSw[3] = {"MIX", "PRE", "PFZ"};
+                    uint8_t idx = (dr.swellPos <= 2) ? dr.swellPos : 0;
+                    snprintf(buf, sizeof(buf), "%s", kSw[idx]);
+                    pNorm = encodeSwellPositionCC(idx) / 127.0f;
+                } else if (i == 1) {
+                    static const char* kSy[3] = {"PFZ", "AFZ", "PWH"};
+                    uint8_t idx = (dr.synthPos <= 2) ? dr.synthPos : 0;
+                    snprintf(buf, sizeof(buf), "%s", kSy[idx]);
+                    pNorm = encodeSynthPositionCC(idx) / 127.0f;
+                } else if (i == 2) {
+                    static const char* kFz[3] = {"SER", "PSY", "DRN"};
+                    uint8_t idx = (dr.freezeMode <= 2) ? dr.freezeMode : 0;
+                    snprintf(buf, sizeof(buf), "%s", kFz[idx]);
+                    pNorm = encodeFreezeRouteCC(idx) / 127.0f;
+                } else if (i == 3) {
+                    static const char* kTap[3] = {"W1", "DR", "H2"};
+                    uint8_t t = (dr.padSource <= 2) ? dr.padSource : 0;
+                    char sc = (dr.padEnvScope == 1) ? 'L' : 'G';
+                    snprintf(buf, sizeof(buf), "%s%c", kTap[t], sc);
+                    pNorm = encodePadRouteCC(t, dr.padEnvScope) / 127.0f;
+                } else {
+                    static const char* kVb[3] = {"WH", "GB", "HR"};
+                    uint8_t v = (dr.vibTarget <= 2) ? dr.vibTarget : 0;
+                    char ch = (dr.chorusOut == 1) ? 'X' : 'D';
+                    snprintf(buf, sizeof(buf), "%s%c", kVb[v], ch);
+                    pNorm = ((dr.chorusOut == 1 ? 3 : 0) + v) / 5.0f;
+                }
+                if (i == static_cast<int>(d.chainEditSlot % 5)) {
+                    spr.drawFastHLine(parCenters[i] - 14, 132, 28, TFT_ORANGE);
+                }
+            } else if (d.isMonoPolyActive && d.activeMode == 0 && i == 0) {
                 snprintf(buf, sizeof(buf), "%s", MONO_ALGOS[monoAlgo]);
                 pNorm = monoAlgo / 4.0f; 
                 isBip = false;
@@ -402,13 +459,37 @@ public:
             drawKnobDynamic(spr, parCenters[i], 110, 12, constrain(pNorm, isBip ? -1.0f : 0.0f, 1.0f), isBip, buf);
         }
 
-        const int CHAIN_ORDER[10] = {8, 1, 4, 0, 5, 3, 7, 9, 6, 2};
-        
+        const FxRoutingState& chainR = d.isChainEditMode ? d.draftRouting : d.routing;
+        int CHAIN_ORDER[10];
+        int co = 0;
+        if (chainR.swellPos == static_cast<uint8_t>(SwellPosition::PRE_FX_INPUT)) CHAIN_ORDER[co++] = 8;
+        if (chainR.freezeMode == static_cast<uint8_t>(FreezeRouteMode::PRE_SYNTH_SERIAL)) {
+            CHAIN_ORDER[co++] = 1;
+            if (chainR.synthPos != static_cast<uint8_t>(SynthPosition::POST_WHAMMY_VOICE)) CHAIN_ORDER[co++] = 5;
+        } else {
+            if (chainR.synthPos == static_cast<uint8_t>(SynthPosition::PRE_FREEZE)) CHAIN_ORDER[co++] = 5;
+            if (chainR.freezeMode == static_cast<uint8_t>(FreezeRouteMode::POST_SYNTH_SERIAL)) CHAIN_ORDER[co++] = 1;
+            if (chainR.synthPos == static_cast<uint8_t>(SynthPosition::POST_FREEZE)) CHAIN_ORDER[co++] = 5;
+        }
+        if (chainR.swellPos == static_cast<uint8_t>(SwellPosition::POST_FREEZE)) CHAIN_ORDER[co++] = 8;
+        CHAIN_ORDER[co++] = 4; // CP
+        CHAIN_ORDER[co++] = 0; // WH/MW
+        CHAIN_ORDER[co++] = 9; // VB
+        CHAIN_ORDER[co++] = 7; // CH
+        CHAIN_ORDER[co++] = 3; // HR
+        CHAIN_ORDER[co++] = 2; // FB
+        if (chainR.synthPos == static_cast<uint8_t>(SynthPosition::POST_WHAMMY_VOICE)) CHAIN_ORDER[co++] = 5;
+        CHAIN_ORDER[co++] = 6; // PD
+        if (chainR.freezeMode == static_cast<uint8_t>(FreezeRouteMode::PARALLEL_DRONE)) CHAIN_ORDER[co++] = 1;
+        if (chainR.swellPos == static_cast<uint8_t>(SwellPosition::POST_MIXDOWN)) CHAIN_ORDER[co++] = 8;
+
         int activeIndices[10];
         int activeCount = 0;
-        for (int i = 0; i < 10; i++) {
+        for (int i = 0; i < co; i++) {
             int fxIdx = CHAIN_ORDER[i];
-            bool isEffectActive = (fxIdx == 0) ? (d.fxStates[0] || d.isMonoPolyActive) : d.fxStates[fxIdx];
+            bool isEffectActive = d.isChainEditMode
+                ? (fxIdx == 8 || fxIdx == 5 || fxIdx == 1 || fxIdx == 0 || fxIdx == 6)
+                : ((fxIdx == 0) ? (d.fxStates[0] || d.isMonoPolyActive) : d.fxStates[fxIdx]);
             if (isEffectActive) activeIndices[activeCount++] = fxIdx;
         }
 

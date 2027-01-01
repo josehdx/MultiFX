@@ -122,6 +122,7 @@ inline bool commitDSPState() {
     backBuffer->sw = isSwellMode;
     backBuffer->vb = isVibratoMode;
     backBuffer->vg = volumePedalGain;
+    backBuffer->routing = activeFxRouting;
     
     dspAckCommit.store(false, std::memory_order_release); 
     dspActiveState.store(backBuffer, std::memory_order_release);
@@ -150,6 +151,163 @@ inline void calibratePBs() {
     } 
     pedals.setCenters(s1/250, s2/250, s3/250);
     pedals.syncInitialPars();
+}
+
+// Non-blocking trigger for constrained Modular FX Routing updates
+inline void requestFxRoutingUpdate(const FxRoutingState& nextRouting) {
+    FxRoutingState clean = nextRouting;
+    sanitizeFxRouting(clean);
+    {
+        CriticalSectionGuard lock(MidiRouter::paramMux);
+        pendingFxRouting = clean;
+    }
+    pendingRoutingApply.store(true, std::memory_order_release);
+}
+
+// Executed safely outside interrupts on Core 1 via park-and-mute barrier (~40 ms pause)
+inline bool executePendingRoutingApply() {
+    if (!pendingRoutingApply.exchange(false, std::memory_order_acq_rel)) {
+        return false;
+    }
+
+    FxRoutingState nextRouting;
+    {
+        CriticalSectionGuard lock(MidiRouter::paramMux);
+        nextRouting = pendingFxRouting;
+        if (fxRoutingEquals(activeFxRouting, nextRouting)) {
+            return false;
+        }
+    }
+
+    snprintf(uiDebugMessage, sizeof(uiDebugMessage), "ROUTE APPLY");
+    uint32_t currentSr = currentSampleRate.load(std::memory_order_acquire);
+    int muteFrames = static_cast<int>((currentSr / HOP_SIZE) * 0.04f);
+    if (muteFrames < 12) muteFrames = 12;
+    hardwareSyncMuteFrames.store(muteFrames, std::memory_order_release);
+
+    if (!tryParkAudioTasks(500)) {
+        snprintf(uiDebugMessage, sizeof(uiDebugMessage), "ROUTE PARK ERR");
+        return false;
+    }
+
+    {
+        CriticalSectionGuard lock(MidiRouter::paramMux);
+        activeFxRouting = nextRouting;
+        dspStates[0].routing = nextRouting;
+        dspStates[1].routing = nextRouting;
+    }
+
+    if (diffuserBuf) memset(diffuserBuf, 0, 1024 * sizeof(float));
+    routingFilterResetRequested.store(true, std::memory_order_release);
+    hardwareSyncMuteFrames.store(muteFrames, std::memory_order_release);
+    dspNeedsCommit.store(true, std::memory_order_release);
+    std::atomic_thread_fence(std::memory_order_seq_cst);
+
+    unparkAudioTasks(500);
+
+    settingsNeedSaving = true;
+    lastParameterChangeTime = millis();
+    DBG_PRINTF("[ROUTING] Applied SW=%u FZ=%u SY=%u PD=%u/%u VB=%u CH=%u\n",
+               nextRouting.swellPos, nextRouting.freezeMode, nextRouting.synthPos,
+               nextRouting.padSource, nextRouting.padEnvScope,
+               nextRouting.vibTarget, nextRouting.chorusOut);
+    return true;
+}
+
+// Broadcast current Modular FX Routing over BLE-MIDI (CC 20..23, 29..30)
+inline void broadcastFxRoutingOverBle(const FxRoutingState& r) {
+    BluetoothManager::sendMidiToHost(0xB0, RoutingMidiCC::SWELL_POS,   encodeSwellPositionCC(r.swellPos));
+    BluetoothManager::sendMidiToHost(0xB0, RoutingMidiCC::FREEZE_MODE, encodeFreezeRouteCC(r.freezeMode));
+    BluetoothManager::sendMidiToHost(0xB0, RoutingMidiCC::SYNTH_POS,   encodeSynthPositionCC(r.synthPos));
+    BluetoothManager::sendMidiToHost(0xB0, RoutingMidiCC::PAD_ROUTE,   encodePadRouteCC(r.padSource, r.padEnvScope));
+    BluetoothManager::sendMidiToHost(0xB0, RoutingMidiCC::VIB_TARGET,  encodeVibratoTargetCC(r.vibTarget));
+    BluetoothManager::sendMidiToHost(0xB0, RoutingMidiCC::CHORUS_OUT,  encodeChorusOutputCC(r.chorusOut));
+}
+
+inline void enterChainEditMode() {
+    {
+        CriticalSectionGuard lock(MidiRouter::paramMux);
+        draftFxRouting = activeFxRouting;
+    }
+    for (int i = 0; i < 5; i++) {
+        chainEditAnchorPar[i] = pedals.getCalPar(i);
+        chainEditPotPickedUp[i] = false;
+    }
+    chainEditSlot = 0;
+    isChainEditMode = true;
+    snprintf(uiDebugMessage, sizeof(uiDebugMessage), "CHAIN EDIT");
+}
+
+inline void cancelChainEditMode() {
+    {
+        CriticalSectionGuard lock(MidiRouter::paramMux);
+        draftFxRouting = activeFxRouting;
+    }
+    isChainEditMode = false;
+    snprintf(uiDebugMessage, sizeof(uiDebugMessage), "CHAIN CANCEL");
+}
+
+inline bool commitChainEditMode() {
+    FxRoutingState staged;
+    bool changed = false;
+    {
+        CriticalSectionGuard lock(MidiRouter::paramMux);
+        staged = draftFxRouting;
+        sanitizeFxRouting(staged);
+        changed = !fxRoutingEquals(staged, activeFxRouting);
+    }
+    isChainEditMode = false;
+    if (changed) {
+        requestFxRoutingUpdate(staged);
+        snprintf(uiDebugMessage, sizeof(uiDebugMessage), "CHAIN COMMIT");
+    } else {
+        snprintf(uiDebugMessage, sizeof(uiDebugMessage), "CHAIN OK");
+    }
+    return changed;
+}
+
+inline void applyChainPotValue(int slot, uint8_t val7) {
+    val7 &= 0x7F;
+    CriticalSectionGuard lock(MidiRouter::paramMux);
+    switch (slot) {
+        case 0:
+            draftFxRouting.swellPos = static_cast<uint8_t>(decodeSwellPositionCC(val7));
+            break;
+        case 1:
+            draftFxRouting.synthPos = static_cast<uint8_t>(decodeSynthPositionCC(val7));
+            break;
+        case 2:
+            draftFxRouting.freezeMode = static_cast<uint8_t>(decodeFreezeRouteCC(val7));
+            break;
+        case 3:
+            decodePadRouteCC(val7, draftFxRouting.padSource, draftFxRouting.padEnvScope);
+            break;
+        case 4: {
+            // 6 detented zones combining VibratoTarget (3) x ChorusOutputMode (2)
+            if (val7 <= 21) {
+                draftFxRouting.vibTarget = static_cast<uint8_t>(VibratoTarget::WHAMMY_ONLY);
+                draftFxRouting.chorusOut = static_cast<uint8_t>(ChorusOutputMode::SHARED_DIFFUSER);
+            } else if (val7 <= 42) {
+                draftFxRouting.vibTarget = static_cast<uint8_t>(VibratoTarget::GLOBAL_PITCH_BUS);
+                draftFxRouting.chorusOut = static_cast<uint8_t>(ChorusOutputMode::SHARED_DIFFUSER);
+            } else if (val7 <= 63) {
+                draftFxRouting.vibTarget = static_cast<uint8_t>(VibratoTarget::HARMONY_ONLY);
+                draftFxRouting.chorusOut = static_cast<uint8_t>(ChorusOutputMode::SHARED_DIFFUSER);
+            } else if (val7 <= 84) {
+                draftFxRouting.vibTarget = static_cast<uint8_t>(VibratoTarget::WHAMMY_ONLY);
+                draftFxRouting.chorusOut = static_cast<uint8_t>(ChorusOutputMode::DIRECT_MIXDOWN);
+            } else if (val7 <= 105) {
+                draftFxRouting.vibTarget = static_cast<uint8_t>(VibratoTarget::GLOBAL_PITCH_BUS);
+                draftFxRouting.chorusOut = static_cast<uint8_t>(ChorusOutputMode::DIRECT_MIXDOWN);
+            } else {
+                draftFxRouting.vibTarget = static_cast<uint8_t>(VibratoTarget::HARMONY_ONLY);
+                draftFxRouting.chorusOut = static_cast<uint8_t>(ChorusOutputMode::DIRECT_MIXDOWN);
+            }
+            break;
+        }
+        default:
+            break;
+    }
 }
 
 // Non-blocking trigger

@@ -1,0 +1,7 @@
+# Paths excluded from AI_SNAPSHOT.md by ~/Documents/export_project_snapshot.sh
+lib/esp-dsp/
+compile_commands.json
+# Optional: uncomment legacy/disabled paths to exclude them too
+# src/hardware/BananaHardware.h
+# partitions.csv
+# src/system/StressTester.h

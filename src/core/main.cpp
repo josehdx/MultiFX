@@ -31,7 +31,9 @@ volatile bool pendingPanicReset = false;
 
 void dispatchBleMidi(uint8_t header, uint8_t data1, uint8_t data2) {
     ChannelMessage cm(MIDIMessage(header, data1, data2, Cable_1));
+    g_inBleMidiDispatch = true;
     channelMessageCallback(cm);
+    g_inBleMidiDispatch = false;
 }
 
 void setup() {
@@ -150,6 +152,32 @@ void loop() {
         executePanicReset();
     }
 
+    if (pendingRoutingApply.load(std::memory_order_acquire)) {
+        executePendingRoutingApply();
+    }
+
+    {
+        static bool prevBleHostConnected = false;
+        static uint32_t bleRoutingSyncAtMs = 0;
+        const bool nowBleHostConnected = BluetoothManager::isHostConnected;
+        if (nowBleHostConnected && !prevBleHostConnected) {
+            bleRoutingSyncAtMs = millis() + 300;
+        } else if (!nowBleHostConnected) {
+            bleRoutingSyncAtMs = 0;
+        }
+        prevBleHostConnected = nowBleHostConnected;
+
+        if (bleRoutingSyncAtMs != 0 && static_cast<int32_t>(millis() - bleRoutingSyncAtMs) >= 0) {
+            bleRoutingSyncAtMs = 0;
+            FxRoutingState snapshot;
+            {
+                CriticalSectionGuard lock(MidiRouter::paramMux);
+                snapshot = activeFxRouting;
+            }
+            broadcastFxRoutingOverBle(snapshot);
+        }
+    }
+
     {
         static uint32_t lastI2sHealCheck = 0;
         uint32_t nowMs = (uint32_t)millis();
@@ -203,6 +231,7 @@ void loop() {
                                sr,
                                &currentSettings,
                                sizeof(AppSettings));
+            settingsMgr.saveRouting(preferences, activeFxRouting);
             pedals.resumeDma();
                                
             settingsNeedSaving = false;

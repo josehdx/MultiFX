@@ -153,6 +153,9 @@ inline bool channelMessageCallback(ChannelMessage cm) {
                 if (!localIsVolMode) {
                     Control_Surface.sendPitchBend(Channel_3, 8192);
                 }
+                if (!g_inBleMidiDispatch) {
+                    BluetoothManager::sendMidiToHost(0xB0, 6, 127);
+                }
             }
             break;
         }
@@ -226,6 +229,40 @@ inline bool channelMessageCallback(ChannelMessage cm) {
             dspNeedsCommit = true; 
             settingsNeedSaving = true; 
             lastParameterChangeTime = millis();
+            break;
+        }
+        case MidiEvent::ROUTING_UPDATE: {
+            FxRoutingState nextRouting;
+            {
+                CriticalSectionGuard lock(MidiRouter::paramMux);
+                nextRouting = pendingRoutingApply.load(std::memory_order_acquire)
+                                  ? pendingFxRouting
+                                  : activeFxRouting;
+            }
+            const uint8_t val7 = action.val & 0x7F;
+            switch (action.cc) {
+                case RoutingMidiCC::SWELL_POS:
+                    nextRouting.swellPos = static_cast<uint8_t>(decodeSwellPositionCC(val7));
+                    break;
+                case RoutingMidiCC::FREEZE_MODE:
+                    nextRouting.freezeMode = static_cast<uint8_t>(decodeFreezeRouteCC(val7));
+                    break;
+                case RoutingMidiCC::SYNTH_POS:
+                    nextRouting.synthPos = static_cast<uint8_t>(decodeSynthPositionCC(val7));
+                    break;
+                case RoutingMidiCC::PAD_ROUTE:
+                    decodePadRouteCC(val7, nextRouting.padSource, nextRouting.padEnvScope);
+                    break;
+                case RoutingMidiCC::VIB_TARGET:
+                    nextRouting.vibTarget = static_cast<uint8_t>(decodeVibratoTargetCC(val7));
+                    break;
+                case RoutingMidiCC::CHORUS_OUT:
+                    nextRouting.chorusOut = static_cast<uint8_t>(decodeChorusOutputCC(val7));
+                    break;
+                default:
+                    break;
+            }
+            requestFxRoutingUpdate(nextRouting);
             break;
         }
         case MidiEvent::NONE: 

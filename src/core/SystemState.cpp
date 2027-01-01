@@ -165,3 +165,15 @@ MIDI_PipeFactory<4> pipes;
 
 PedalManager pedals;
 volatile int latestPar2=2048, latestPar3=2048, latestPar4=2048, latestPar5=2048;
+
+// Modular FX Routing State (zero-initialized to factory defaults)
+FxRoutingState activeFxRouting = makeDefaultFxRouting();
+FxRoutingState pendingFxRouting = makeDefaultFxRouting();
+std::atomic<bool> pendingRoutingApply{false};
+std::atomic<bool> routingFilterResetRequested{false};
+bool isChainEditMode = false;
+uint8_t chainEditSlot = 0;
+FxRoutingState draftFxRouting = makeDefaultFxRouting();
+int chainEditAnchorPar[5] = {0, 0, 0, 0, 0};
+bool chainEditPotPickedUp[5] = {false, false, false, false, false};
+bool g_inBleMidiDispatch = false;

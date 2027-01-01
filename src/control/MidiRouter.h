@@ -19,7 +19,8 @@ enum class MidiEvent : uint8_t {
     VOL_MODE_TOGGLE,
     TOGGLE_EFFECT,
     STEP_TOE,   // CC 17
-    STEP_HEEL   // CC 18
+    STEP_HEEL,  // CC 18
+    ROUTING_UPDATE  // CC 20..23, 29..30
 };
 
 struct MidiAction {
@@ -62,6 +63,14 @@ public:
             case 14: action.event = MidiEvent::TOGGLE_EFFECT; action.targetEffect = 6; break;
             case 15: action.event = MidiEvent::TOGGLE_EFFECT; action.targetEffect = 7; break;
             case 16: action.event = MidiEvent::TOGGLE_EFFECT; action.targetEffect = 8; break;
+            case RoutingMidiCC::SWELL_POS:
+            case RoutingMidiCC::FREEZE_MODE:
+            case RoutingMidiCC::SYNTH_POS:
+            case RoutingMidiCC::PAD_ROUTE:
+            case RoutingMidiCC::VIB_TARGET:
+            case RoutingMidiCC::CHORUS_OUT:
+                action.event = MidiEvent::ROUTING_UPDATE;
+                break;
             case 24: case 25: case 26: case 27: case 28:
                 action.event = MidiEvent::KNOB_UPDATE;
                 break;

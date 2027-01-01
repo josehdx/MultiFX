@@ -11,6 +11,49 @@ public:
         static bool gpio14LastState = HIGH, lastBootState = HIGH;
 
         bool reading = (REG_READ(GPIO_IN_REG) & (1 << BLE_TOGGLE_PIN)) != 0;
+        bool bootComboRead = (REG_READ(GPIO_IN_REG) & (1 << BOOT_SENSE_PIN)) != 0;
+        static unsigned long comboPressStart = 0;
+        static bool comboConsumed = false;
+        static bool comboTriggered = false;
+
+        #if defined(FW_MODE_HYBRID)
+        if (isKnobEditMode) {
+            const bool key2Pressed = !reading;
+            const bool bootPressed = !bootComboRead;
+            if (key2Pressed && bootPressed) {
+                if (comboPressStart == 0) {
+                    comboPressStart = millis();
+                } else if (!comboTriggered && (millis() - comboPressStart >= 350)) {
+                    comboTriggered = true;
+                    comboConsumed = true;
+                    lastActivityTime.store((uint32_t)millis(), std::memory_order_relaxed);
+                    if (!isChainEditMode) {
+                        enterChainEditMode();
+                    } else {
+                        commitChainEditMode();
+                    }
+                }
+                gpio14LastState = reading;
+                lastBootState = bootComboRead;
+                return;
+            } else {
+                comboPressStart = 0;
+                comboTriggered = false;
+                if (comboConsumed) {
+                    if (!key2Pressed && !bootPressed) {
+                        comboConsumed = false;
+                    }
+                    gpio14LastState = reading;
+                    lastBootState = bootComboRead;
+                    return;
+                }
+            }
+        } else {
+            comboPressStart = 0;
+            comboTriggered = false;
+            comboConsumed = false;
+        }
+        #endif
 
         if (reading != gpio14LastState && (millis() - lastDebounceTime) > 50) {
             lastDebounceTime = millis();
@@ -85,6 +128,12 @@ public:
                                               constrain(activeDSP->fbIdx,0,4), isPB2WiperMode,
                                               isVolumeMode, fxStates, currentSampleRate.load(std::memory_order_acquire),
                                               &cs, sizeof(AppSettings));
+                            if (isChainEditMode) {
+                                activeFxRouting = draftFxRouting;
+                                sanitizeFxRouting(activeFxRouting);
+                                isChainEditMode = false;
+                            }
+                            settingsMgr.saveRouting(preferences, activeFxRouting);
                         }
                         
                         preferences.putBool("knobEditMode", !isKnobEditMode);
@@ -93,8 +142,12 @@ public:
                 } else if (pressDuration >= 50) {
                     #if defined(FW_MODE_HYBRID)
                         if (isKnobEditMode) {
-                            showBleWarning = true;
-                            warningTimer = millis();
+                            if (isChainEditMode) {
+                                cancelChainEditMode();
+                            } else {
+                                showBleWarning = true;
+                                warningTimer = millis();
+                            }
                         } else {
                             cycleLatencyMode();
                         }
@@ -129,6 +182,9 @@ public:
         } 
         else if (!currentBootState && !lastBootState) { // Button is being held
             if (!bootHandled && !wakeUpConsumed && (millis() - bootPressTime >= 1000)) {
+                if (isKnobEditMode && isChainEditMode) {
+                    commitChainEditMode();
+                }
                 // Trigger manual save
                 manualSaveRequested.store(true, std::memory_order_release);
                 bootHandled = true; // Prevent multiple triggers
@@ -137,8 +193,16 @@ public:
         } 
         else if (currentBootState && !lastBootState) { // Button just released
             if (!bootHandled && !wakeUpConsumed && (millis() - bootPressTime < 1000)) {
-                // Short press: cycle mode
-                switchEffectMode(activeEffectMode.load(std::memory_order_acquire) + 1);
+                if (isKnobEditMode && isChainEditMode) {
+                    static const char* kSlotNames[5] = {"SW", "SY", "FZ", "PD", "HUB"};
+                    chainEditSlot = static_cast<uint8_t>((chainEditSlot + 1) % 5);
+                    chainEditAnchorPar[chainEditSlot] = pedals.getCalPar(0);
+                    chainEditPotPickedUp[chainEditSlot] = false;
+                    snprintf(uiDebugMessage, sizeof(uiDebugMessage), "CHAIN SLOT: %s", kSlotNames[chainEditSlot]);
+                } else {
+                    // Short press: cycle mode
+                    switchEffectMode(activeEffectMode.load(std::memory_order_acquire) + 1);
+                }
                 lastActivityTime.store((uint32_t)millis(), std::memory_order_relaxed);
             }
             wakeUpConsumed = false; // Reset wake-up consumption on release
@@ -250,6 +314,23 @@ public:
         for (int i = 0; i < kActiveParCount; i++) {
             int currentParVal = pedals.getCalPar(i);
             int deltaPar = abs(currentParVal - pedals.getLastMidiPar(i));
+
+            if (isKnobEditMode && isChainEditMode) {
+                const int targetSlot = (kActiveParCount == 1) ? static_cast<int>(chainEditSlot % 5) : i;
+                if (!chainEditPotPickedUp[targetSlot]) {
+                    if (abs(currentParVal - chainEditAnchorPar[targetSlot]) >= 6) {
+                        chainEditPotPickedUp[targetSlot] = true;
+                    } else {
+                        continue;
+                    }
+                }
+                if (deltaPar >= MIDI_HYST_7BIT_CC) {
+                    pedals.updateLastMidiPar(i);
+                    lastActivityTime = nowMs;
+                    applyChainPotValue(targetSlot, static_cast<uint8_t>(currentParVal & 0x7F));
+                }
+                continue;
+            }
 
             // Standard 7-bit CC threshold (96-count 14-bit hysteresis already applied in PedalDspProcessor).
             if (deltaPar >= MIDI_HYST_7BIT_CC) {

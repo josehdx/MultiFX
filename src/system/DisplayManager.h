@@ -87,6 +87,7 @@ private:
     bool lastVolumeMode = false;
     int lastMonoPolyAlgo = -1;
     bool lastChainEditMode = false;
+    int lastChainEditPage = -1;
     
     int bootLogY = 8;
 
@@ -125,19 +126,28 @@ private:
         }
     }
 
-    void drawKnobDynamic(TFT_eSprite& s, int cx, int cy, int r, float normVal, bool isBipolar, const char* valStr) {
+    void drawKnobNeedleOnly(TFT_eSprite& s, int cx, int cy, int r, float normVal, uint16_t color, bool withTip) {
+        float angleDeg = -135.0f + (normVal * 270.0f);
+        float rad = (angleDeg - 90.0f) * 0.0174532925f;
+        int px = cx + (int)(cosf(rad) * (r - 3));
+        int py = cy + (int)(sinf(rad) * (r - 3));
+        s.drawLine(cx, cy, px, py, color);
+        if (withTip) s.fillCircle(px, py, 2, color);
+    }
+
+    void drawKnobDynamic(TFT_eSprite& s, int cx, int cy, int r, float normVal, bool isBipolar, const char* valStr, uint16_t textColor = TFT_WHITE, uint16_t needleOverride = 0) {
         float angleDeg = isBipolar ? (normVal * 135.0f) : (-135.0f + (normVal * 270.0f));
         float rad = (angleDeg - 90.0f) * 0.0174532925f;
         int px = cx + (int)(cosf(rad) * (r - 3));
         int py = cy + (int)(sinf(rad) * (r - 3));
-        
-        uint16_t color = isBipolar ? TFT_CYAN : TFT_GREEN;
+
+        uint16_t color = (needleOverride != 0) ? needleOverride : (isBipolar ? TFT_CYAN : TFT_GREEN);
         s.drawLine(cx, cy, px, py, color);
         s.fillCircle(px, py, 2, color);
-        
+
         if (valStr) {
             s.setTextDatum(TC_DATUM);
-            s.setTextColor(TFT_WHITE, TFT_BLACK);
+            s.setTextColor(textColor, TFT_BLACK);
             s.drawString(valStr, cx, cy + r + 2, 1);
         }
     }
@@ -267,11 +277,13 @@ public:
             monoAlgo = constrain(monoAlgo, 0, 4);
         }
 
+        const int chainPage = d.isChainEditMode ? ((d.chainEditSlot % kChainEditSlotCount) / 5) : 0;
         if (d.isMonoPolyActive != lastMonoPolyActive ||
             (d.isMonoPolyActive && monoAlgo != lastMonoPolyAlgo) ||
             d.isVolumeMode != lastVolumeMode ||
-            d.isChainEditMode != lastChainEditMode) {
-            lastRenderMode = -1; 
+            d.isChainEditMode != lastChainEditMode ||
+            (d.isChainEditMode && chainPage != lastChainEditPage)) {
+            lastRenderMode = -1;
         }
 
         if (d.activeMode != lastRenderMode) {
@@ -298,9 +310,11 @@ public:
             
             const char* currentNames[5];
             
-            static const char* CHAIN_LABELS[5] = {"SW", "SY", "FZ", "PD", "HUB"};
+            static const char* CHAIN_LABELS_P0[5] = {"SW", "SY", "FZ", "PD", "FB"};
+            static const char* CHAIN_LABELS_P1[5] = {"VB", "CH", "WH", "HR", "CP"};
             if (d.isChainEditMode) {
-                for (int i = 0; i < 5; i++) currentNames[i] = CHAIN_LABELS[i];
+                const char* const* pageLabels = (chainPage == 0) ? CHAIN_LABELS_P0 : CHAIN_LABELS_P1;
+                for (int i = 0; i < 5; i++) currentNames[i] = pageLabels[i];
             } else if (d.isMonoPolyActive && d.activeMode == 0) {
                 for (int i = 0; i < 5; i++) currentNames[i] = MONO_LABELS[monoAlgo][i];
             } else {
@@ -317,6 +331,7 @@ public:
             lastMonoPolyAlgo = monoAlgo;
             lastVolumeMode = d.isVolumeMode;
             lastChainEditMode = d.isChainEditMode;
+            lastChainEditPage = chainPage;
         }
 
         spr.pushImage(0, 0, 320, 170, (uint16_t*)bgSpr.getPointer());
@@ -337,7 +352,9 @@ public:
         
         if (d.isChainEditMode) {
             spr.setTextColor(d.chainEditDirty ? TFT_ORANGE : TFT_CYAN, TFT_BLACK);
-            snprintf(headerBuf, sizeof(headerBuf), d.chainEditDirty ? "CHAIN EDIT* [B+K2 OK]" : "CHAIN EDIT [B+K2 OK]");
+            snprintf(headerBuf, sizeof(headerBuf),
+                     d.chainEditDirty ? "CHAIN EDIT* P%d/2 [B+K OK]" : "CHAIN EDIT P%d/2 [B+K OK]",
+                     chainPage + 1);
         } else if (d.isVolumeMode) {
             spr.setTextColor(TFT_ORANGE, TFT_BLACK);
             snprintf(headerBuf, sizeof(headerBuf), "*** VOLUME MODE ***");
@@ -400,47 +417,39 @@ public:
         for (int i = 0; i < 5; i++) {
             bool isBip = false;
             float pNorm = d.paramVals[i];
-            
+            uint16_t lblColor = TFT_WHITE;
+            uint16_t needleColor = 0;
+
             if (d.isChainEditMode) {
-                const FxRoutingState& dr = d.draftRouting;
+                const int slot = chainPage * 5 + i;
+                char liveCode[8] = {};
+                char draftCode[8] = {};
+                formatChainSlotValue(slot, d.routing, liveCode);
+                formatChainSlotValue(slot, d.draftRouting, draftCode);
+                const bool slotChanged = (strcmp(liveCode, draftCode) != 0);
+                pNorm = chainSlotNormValue(slot, d.draftRouting);
                 isBip = false;
-                if (i == 0) {
-                    static const char* kSw[3] = {"MIX", "PRE", "PFZ"};
-                    uint8_t idx = (dr.swellPos <= 2) ? dr.swellPos : 0;
-                    snprintf(buf, sizeof(buf), "%s", kSw[idx]);
-                    pNorm = encodeSwellPositionCC(idx) / 127.0f;
-                } else if (i == 1) {
-                    static const char* kSy[3] = {"PFZ", "AFZ", "PWH"};
-                    uint8_t idx = (dr.synthPos <= 2) ? dr.synthPos : 0;
-                    snprintf(buf, sizeof(buf), "%s", kSy[idx]);
-                    pNorm = encodeSynthPositionCC(idx) / 127.0f;
-                } else if (i == 2) {
-                    static const char* kFz[3] = {"SER", "PSY", "DRN"};
-                    uint8_t idx = (dr.freezeMode <= 2) ? dr.freezeMode : 0;
-                    snprintf(buf, sizeof(buf), "%s", kFz[idx]);
-                    pNorm = encodeFreezeRouteCC(idx) / 127.0f;
-                } else if (i == 3) {
-                    static const char* kTap[3] = {"W1", "DR", "H2"};
-                    uint8_t t = (dr.padSource <= 2) ? dr.padSource : 0;
-                    char sc = (dr.padEnvScope == 1) ? 'L' : 'G';
-                    snprintf(buf, sizeof(buf), "%s%c", kTap[t], sc);
-                    pNorm = encodePadRouteCC(t, dr.padEnvScope) / 127.0f;
+
+                if (slotChanged) {
+                    // Draw dim cyan ghost needle for LIVE DSP position + orange NOW>FIN label
+                    float liveNorm = chainSlotNormValue(slot, d.routing);
+                    drawKnobNeedleOnly(spr, parCenters[i], 110, 12, constrain(liveNorm, 0.0f, 1.0f), TFT_CYAN, false);
+                    snprintf(buf, sizeof(buf), "%s>%s", liveCode, draftCode);
+                    lblColor = TFT_ORANGE;
+                    needleColor = TFT_ORANGE;
                 } else {
-                    static const char* kVb[3] = {"WH", "GB", "HR"};
-                    uint8_t v = (dr.vibTarget <= 2) ? dr.vibTarget : 0;
-                    char ch = (dr.chorusOut == 1) ? 'X' : 'D';
-                    snprintf(buf, sizeof(buf), "%s%c", kVb[v], ch);
-                    pNorm = ((dr.chorusOut == 1 ? 3 : 0) + v) / 5.0f;
+                    snprintf(buf, sizeof(buf), "%s", draftCode);
                 }
-                if (i == static_cast<int>(d.chainEditSlot % 5)) {
-                    spr.drawFastHLine(parCenters[i] - 14, 132, 28, TFT_ORANGE);
+
+                if (slot == static_cast<int>(d.chainEditSlot % kChainEditSlotCount)) {
+                    spr.drawFastHLine(parCenters[i] - 15, 131, 30, TFT_ORANGE);
+                    spr.drawFastHLine(parCenters[i] - 15, 132, 30, TFT_ORANGE);
                 }
             } else if (d.isMonoPolyActive && d.activeMode == 0 && i == 0) {
                 snprintf(buf, sizeof(buf), "%s", MONO_ALGOS[monoAlgo]);
-                pNorm = monoAlgo / 4.0f; 
+                pNorm = monoAlgo / 4.0f;
                 isBip = false;
-            } 
-            else if (d.activeMode == 0) {
+            } else if (d.activeMode == 0) {
                 if (!d.isMonoPolyActive && (i == 2 || i == 3)) {
                     snprintf(buf, sizeof(buf), "%+d", (int)d.paramVals[i]);
                     pNorm = d.paramVals[i] / 24.0f;
@@ -450,67 +459,107 @@ public:
                     pNorm = d.paramVals[i];
                     isBip = false;
                 }
-            } 
-            else {
+            } else {
                 snprintf(buf, sizeof(buf), "%.2f", d.paramVals[i]);
                 isBip = (i == 0 && d.paramVals[i] < 0.0f) || (i == 0);
                 pNorm = isBip ? (d.paramVals[i] / 24.0f) : d.paramVals[i];
             }
 
-            drawKnobDynamic(spr, parCenters[i], 110, 12, constrain(pNorm, isBip ? -1.0f : 0.0f, 1.0f), isBip, buf);
+            drawKnobDynamic(spr, parCenters[i], 110, 12, constrain(pNorm, isBip ? -1.0f : 0.0f, 1.0f), isBip, buf, lblColor, needleColor);
         }
 
-        const FxRoutingState& chainR = d.isChainEditMode ? d.draftRouting : d.routing;
-        int CHAIN_ORDER[10];
-        int co = 0;
-        if (chainR.swellPos == static_cast<uint8_t>(SwellPosition::PRE_FX_INPUT)) CHAIN_ORDER[co++] = 8;
-        if (chainR.freezeMode == static_cast<uint8_t>(FreezeRouteMode::PRE_SYNTH_SERIAL)) {
-            CHAIN_ORDER[co++] = 1;
-            if (chainR.synthPos != static_cast<uint8_t>(SynthPosition::POST_WHAMMY_VOICE)) CHAIN_ORDER[co++] = 5;
+        if (d.isChainEditMode) {
+            // Dual-state badge strip: hollow cyan ghost = Current (Live), solid orange = Final (Target)
+            int liveOrder[10] = {};
+            int draftOrder[10] = {};
+            const int liveCo = buildLinearChainOrder(d.routing, liveOrder);
+            const int draftCo = buildLinearChainOrder(d.draftRouting, draftOrder);
+            const int focusSlot = static_cast<int>(d.chainEditSlot % kChainEditSlotCount);
+            const int focusFx = chainSlotToMode(focusSlot);
+            const bool focusModified = isChainSlotModified(focusSlot, d.routing, d.draftRouting);
+
+            int liveFocusPos = -1;
+            int draftFocusPos = -1;
+            for (int i = 0; i < liveCo; i++) {
+                if (liveOrder[i] == focusFx) { liveFocusPos = i; break; }
+            }
+            for (int i = 0; i < draftCo; i++) {
+                if (draftOrder[i] == focusFx) { draftFocusPos = i; break; }
+            }
+            const bool showLiveGhost = (liveFocusPos >= 0 && draftFocusPos >= 0 && liveFocusPos != draftFocusPos);
+
+            struct ChainBadgeItem { int fx; bool isGhost; };
+            ChainBadgeItem items[11];
+            int itemCount = 0;
+            for (int i = 0; i < draftCo && itemCount < 11; i++) {
+                if (showLiveGhost && i == liveFocusPos && liveFocusPos < draftFocusPos) {
+                    items[itemCount++] = {focusFx, true};
+                }
+                items[itemCount++] = {draftOrder[i], false};
+                if (showLiveGhost && i == liveFocusPos && liveFocusPos > draftFocusPos && itemCount < 11) {
+                    items[itemCount++] = {focusFx, true};
+                }
+            }
+
+            if (itemCount > 0) {
+                const int gap = 2;
+                const int badgeW = (itemCount > 10) ? 23 : 25;
+                const int totalW = (itemCount * badgeW) + ((itemCount - 1) * gap);
+                const int startX = (320 - totalW) / 2;
+
+                for (int k = 0; k < itemCount; k++) {
+                    const int fxIdx = items[k].fx;
+                    const int bx = startX + (k * (badgeW + gap));
+                    const char* bName = (fxIdx == 0 && d.isMonoPolyActive) ? "MW" : FX_NAMES[fxIdx];
+
+                    if (items[k].isGhost) {
+                        spr.fillRect(bx, 75, badgeW, 14, TFT_BLACK);
+                        spr.drawRect(bx, 75, badgeW, 14, TFT_CYAN);
+                        spr.setTextColor(TFT_CYAN, TFT_BLACK);
+                    } else if (fxIdx == focusFx) {
+                        uint16_t fill = focusModified ? TFT_ORANGE : TFT_CYAN;
+                        spr.fillRect(bx, 75, badgeW, 14, fill);
+                        spr.setTextColor(TFT_BLACK, fill);
+                    } else {
+                        uint16_t fill = ((fxIdx == 0) ? (d.fxStates[0] || d.isMonoPolyActive) : d.fxStates[fxIdx])
+                            ? TFT_BLUE
+                            : 0x18E3;
+                        spr.fillRect(bx, 75, badgeW, 14, fill);
+                        spr.setTextColor(TFT_WHITE, fill);
+                    }
+                    spr.setTextDatum(TC_DATUM);
+                    spr.drawString(bName, bx + (badgeW / 2), 79, 1);
+                }
+            }
         } else {
-            if (chainR.synthPos == static_cast<uint8_t>(SynthPosition::PRE_FREEZE)) CHAIN_ORDER[co++] = 5;
-            if (chainR.freezeMode == static_cast<uint8_t>(FreezeRouteMode::POST_SYNTH_SERIAL)) CHAIN_ORDER[co++] = 1;
-            if (chainR.synthPos == static_cast<uint8_t>(SynthPosition::POST_FREEZE)) CHAIN_ORDER[co++] = 5;
-        }
-        if (chainR.swellPos == static_cast<uint8_t>(SwellPosition::POST_FREEZE)) CHAIN_ORDER[co++] = 8;
-        CHAIN_ORDER[co++] = 4; // CP
-        CHAIN_ORDER[co++] = 0; // WH/MW
-        CHAIN_ORDER[co++] = 9; // VB
-        CHAIN_ORDER[co++] = 7; // CH
-        CHAIN_ORDER[co++] = 3; // HR
-        CHAIN_ORDER[co++] = 2; // FB
-        if (chainR.synthPos == static_cast<uint8_t>(SynthPosition::POST_WHAMMY_VOICE)) CHAIN_ORDER[co++] = 5;
-        CHAIN_ORDER[co++] = 6; // PD
-        if (chainR.freezeMode == static_cast<uint8_t>(FreezeRouteMode::PARALLEL_DRONE)) CHAIN_ORDER[co++] = 1;
-        if (chainR.swellPos == static_cast<uint8_t>(SwellPosition::POST_MIXDOWN)) CHAIN_ORDER[co++] = 8;
+            int CHAIN_ORDER[10] = {};
+            const int co = buildLinearChainOrder(d.routing, CHAIN_ORDER);
+            int activeIndices[10];
+            int activeCount = 0;
+            for (int i = 0; i < co; i++) {
+                int fxIdx = CHAIN_ORDER[i];
+                bool isEffectActive = (fxIdx == 0)
+                    ? (d.fxStates[0] || d.isMonoPolyActive)
+                    : d.fxStates[fxIdx];
+                if (isEffectActive) activeIndices[activeCount++] = fxIdx;
+            }
 
-        int activeIndices[10];
-        int activeCount = 0;
-        for (int i = 0; i < co; i++) {
-            int fxIdx = CHAIN_ORDER[i];
-            bool isEffectActive = d.isChainEditMode
-                ? (fxIdx == 8 || fxIdx == 5 || fxIdx == 1 || fxIdx == 0 || fxIdx == 6)
-                : ((fxIdx == 0) ? (d.fxStates[0] || d.isMonoPolyActive) : d.fxStates[fxIdx]);
-            if (isEffectActive) activeIndices[activeCount++] = fxIdx;
-        }
+            if (activeCount > 0) {
+                int badgeW = 26;
+                int totalW = (activeCount * badgeW) + ((activeCount - 1) * 2);
+                int startX = (320 - totalW) / 2;
 
-        if (activeCount > 0) {
-            int badgeW = 26; 
-            int totalW = (activeCount * badgeW) + ((activeCount - 1) * 2);
-            int startX = (320 - totalW) / 2;
+                for (int k = 0; k < activeCount; k++) {
+                    int fxIdx = activeIndices[k];
+                    int bx = startX + (k * (badgeW + 2));
+                    uint16_t bColor = (fxIdx == 0 && d.isMonoPolyActive) ? TFT_DARKGREY : TFT_BLUE;
+                    const char* bName = (fxIdx == 0 && d.isMonoPolyActive) ? "MW" : FX_NAMES[fxIdx];
 
-            for (int k = 0; k < activeCount; k++) {
-                int fxIdx = activeIndices[k];
-                int bx = startX + (k * (badgeW + 2));
-                uint16_t bColor = (fxIdx == 0 && d.isMonoPolyActive) ? TFT_DARKGREY : TFT_BLUE;
-                
-                const char* bName = FX_NAMES[fxIdx];
-                if (fxIdx == 0 && d.isMonoPolyActive) bName = "MW";
-
-                spr.fillRect(bx, 75, badgeW, 14, bColor);
-                spr.setTextColor(TFT_WHITE, bColor);
-                spr.setTextDatum(TC_DATUM);
-                spr.drawString(bName, bx + (badgeW / 2), 79, 1);
+                    spr.fillRect(bx, 75, badgeW, 14, bColor);
+                    spr.setTextColor(TFT_WHITE, bColor);
+                    spr.setTextDatum(TC_DATUM);
+                    spr.drawString(bName, bx + (badgeW / 2), 79, 1);
+                }
             }
         }
 

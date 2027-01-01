@@ -187,7 +187,8 @@ public:
                 masterGainBuf[i] = localSmVol;
                 inBuf[i] = inSample * localSwell;
                 if (swellGainBuf) swellGainBuf[i] = 1.0f;
-            } else if (swellPos == static_cast<uint8_t>(SwellPosition::POST_FREEZE)) {
+            } else if (swellPos == static_cast<uint8_t>(SwellPosition::POST_FREEZE) ||
+                       swellPos == static_cast<uint8_t>(SwellPosition::PITCH_VOICES)) {
                 masterGainBuf[i] = localSmVol;
                 inBuf[i] = inSample;
                 if (swellGainBuf) swellGainBuf[i] = localSwell;

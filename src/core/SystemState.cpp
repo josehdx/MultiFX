@@ -174,6 +174,6 @@ std::atomic<bool> routingFilterResetRequested{false};
 bool isChainEditMode = false;
 uint8_t chainEditSlot = 0;
 FxRoutingState draftFxRouting = makeDefaultFxRouting();
-int chainEditAnchorPar[5] = {0, 0, 0, 0, 0};
-bool chainEditPotPickedUp[5] = {false, false, false, false, false};
+int chainEditAnchorPar[10] = {0};
+bool chainEditPotPickedUp[10] = {false};
 bool g_inBleMidiDispatch = false;

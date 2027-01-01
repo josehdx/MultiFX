@@ -75,8 +75,8 @@ extern bool isChainEditMode;
 extern bool g_inBleMidiDispatch;
 extern uint8_t chainEditSlot;
 extern FxRoutingState draftFxRouting;
-extern int chainEditAnchorPar[5];
-extern bool chainEditPotPickedUp[5];
+extern int chainEditAnchorPar[10];
+extern bool chainEditPotPickedUp[10];
 extern char uiDebugMessage[64];
 extern float fxParams[10][5];
 

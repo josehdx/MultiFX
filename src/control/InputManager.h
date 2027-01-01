@@ -194,11 +194,10 @@ public:
         else if (currentBootState && !lastBootState) { // Button just released
             if (!bootHandled && !wakeUpConsumed && (millis() - bootPressTime < 1000)) {
                 if (isKnobEditMode && isChainEditMode) {
-                    static const char* kSlotNames[5] = {"SW", "SY", "FZ", "PD", "HUB"};
-                    chainEditSlot = static_cast<uint8_t>((chainEditSlot + 1) % 5);
+                    chainEditSlot = static_cast<uint8_t>((chainEditSlot + 1) % kChainEditSlotCount);
                     chainEditAnchorPar[chainEditSlot] = pedals.getCalPar(0);
                     chainEditPotPickedUp[chainEditSlot] = false;
-                    snprintf(uiDebugMessage, sizeof(uiDebugMessage), "CHAIN SLOT: %s", kSlotNames[chainEditSlot]);
+                    updateChainEditStatusMessage(chainEditSlot);
                 } else {
                     // Short press: cycle mode
                     switchEffectMode(activeEffectMode.load(std::memory_order_acquire) + 1);
@@ -316,7 +315,7 @@ public:
             int deltaPar = abs(currentParVal - pedals.getLastMidiPar(i));
 
             if (isKnobEditMode && isChainEditMode) {
-                const int targetSlot = (kActiveParCount == 1) ? static_cast<int>(chainEditSlot % 5) : i;
+                const int targetSlot = (kActiveParCount == 1) ? static_cast<int>(chainEditSlot % kChainEditSlotCount) : (((chainEditSlot >= 5) ? 5 : 0) + i);
                 if (!chainEditPotPickedUp[targetSlot]) {
                     if (abs(currentParVal - chainEditAnchorPar[targetSlot]) >= 6) {
                         chainEditPotPickedUp[targetSlot] = true;

@@ -9,6 +9,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include "MixdownHeadroom.h"
+#include "RoutingConfig.h"
 
 inline void runHeadroomAndParamParityTests() {
     // 1. Single & dual-bus rigs stay at unity (1.0f) when active gain sum <= 1.20f
@@ -98,6 +99,93 @@ inline void runHeadroomAndParamParityTests() {
         assert(fabsf(params[0][3] - 1.0f) < 1e-5f);
     }
 #endif
+
+    // 6. Expanded Modular FX Routing contract (8-byte POD, Pre-FX Swell default, CC 20..23 & 29..31, 10-slot CHAIN EDIT)
+    {
+        static_assert(sizeof(FxRoutingState) == 8, "FxRoutingState size");
+        const FxRoutingState def = makeDefaultFxRouting();
+        assert(def.swellPos == static_cast<uint8_t>(SwellPosition::PRE_FX_INPUT));
+        assert(encodeSwellPositionCC(def.swellPos) == 0);
+        assert(encodeFreezeRouteCC(def.freezeMode) == 43);
+        assert(encodeSynthPositionCC(def.synthPos) == 0);
+        assert(encodePadRouteCC(def.padSource, def.padEnvScope) == 0);
+        assert(encodeVibratoTargetCC(def.vibTarget) == 0);
+        assert(encodeChorusOutputCC(def.chorusOut) == 0);
+        assert(encodeHubFlagsCC(def.routingFlags) == 0);
+
+        for (uint8_t sw = 0; sw <= 3; ++sw) {
+            assert(static_cast<uint8_t>(decodeSwellPositionCC(encodeSwellPositionCC(sw))) == sw);
+        }
+        for (uint8_t fz = 0; fz <= 3; ++fz) {
+            assert(static_cast<uint8_t>(decodeFreezeRouteCC(encodeFreezeRouteCC(fz))) == fz);
+        }
+        for (uint8_t sy = 0; sy <= 3; ++sy) {
+            assert(static_cast<uint8_t>(decodeSynthPositionCC(encodeSynthPositionCC(sy))) == sy);
+        }
+        for (uint8_t tap = 0; tap <= 3; ++tap) {
+            for (uint8_t env = 0; env <= 1; ++env) {
+                uint8_t dTap = 99, dEnv = 99;
+                decodePadRouteCC(encodePadRouteCC(tap, env), dTap, dEnv);
+                assert(dTap == tap && dEnv == env);
+            }
+        }
+        for (uint8_t vb = 0; vb <= 4; ++vb) {
+            assert(static_cast<uint8_t>(decodeVibratoTargetCC(encodeVibratoTargetCC(vb))) == vb);
+        }
+        for (uint8_t ch = 0; ch <= 1; ++ch) {
+            assert(static_cast<uint8_t>(decodeChorusOutputCC(encodeChorusOutputCC(ch))) == ch);
+        }
+        for (int flg = 0; flg < 128; ++flg) {
+            const uint8_t clean = sanitizeRoutingFlags(static_cast<uint8_t>(flg));
+            assert((clean & RoutingFlags::FB_SOURCE_MASK) <= 2u);
+            assert(decodeHubFlagsCC(encodeHubFlagsCC(clean)) == clean);
+        }
+
+        // Verify buildLinearChainOrder always emits all 10 unique modes (0..9)
+        for (uint8_t sw = 0; sw <= 3; ++sw) {
+            for (uint8_t fz = 0; fz <= 3; ++fz) {
+                for (uint8_t sy = 0; sy <= 3; ++sy) {
+                    for (uint8_t pd = 0; pd <= 3; ++pd) {
+                        for (uint8_t fb = 0; fb <= 2; ++fb) {
+                            FxRoutingState r = def;
+                            r.swellPos = sw;
+                            r.freezeMode = fz;
+                            r.synthPos = sy;
+                            r.padSource = pd;
+                            r.routingFlags = fb;
+                            int order[10] = {};
+                            const int n = buildLinearChainOrder(r, order);
+                            assert(n == 10);
+                            uint16_t mask = 0;
+                            for (int k = 0; k < 10; ++k) {
+                                assert(order[k] >= 0 && order[k] < 10);
+                                mask |= static_cast<uint16_t>(1u << order[k]);
+                            }
+                            assert(mask == 0x03FFu);
+                        }
+                    }
+                }
+            }
+        }
+
+        // Verify all 10 CHAIN EDIT slots map 1-to-1 with modes 0..9 and detect Live vs Final diffs
+        uint16_t modeMask = 0;
+        for (int slot = 0; slot < 10; ++slot) {
+            const int m = chainSlotToMode(slot);
+            assert(static_cast<int>(modeToChainSlot(m)) == slot);
+            modeMask |= static_cast<uint16_t>(1u << m);
+            assert(!isChainSlotModified(slot, def, def));
+        }
+        assert(modeMask == 0x03FFu);
+
+        FxRoutingState mod = def;
+        mod.swellPos = static_cast<uint8_t>(SwellPosition::PITCH_VOICES);
+        mod.routingFlags = RoutingFlags::HR_DECOUPLE_BEND | RoutingFlags::WH_LOCK_BENDER;
+        assert(isChainSlotModified(0, def, mod));
+        assert(isChainSlotModified(7, def, mod));
+        assert(isChainSlotModified(8, def, mod));
+        assert(!isChainSlotModified(1, def, mod));
+    }
 
     printf("[PASS] 7-bus mixdown headroom, monotonic C2 soft-limiter & MonoPoly CC tests\n");
 }

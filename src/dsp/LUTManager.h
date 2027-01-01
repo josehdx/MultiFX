@@ -16,6 +16,8 @@ public:
         inline static std::atomic<float*> pitchShiftLUT{nullptr};  
         inline static float *pitchShiftLUT_temp = nullptr; 
 
+        inline static std::atomic<float> globalCapoRatio{1.0f};
+        inline static std::atomic<float> globalInvCapoRatio{1.0f};
         inline static std::atomic<float> globalHarmRatio{1.0f}; 
         inline static std::atomic<float> globalChorusRatio{1.0f}; 
         inline static std::atomic<float> globalFbRatio{1.0f}; 
@@ -66,7 +68,10 @@ public:
 
                 if (!pitchShiftLUT_temp) { lutBusy.store(false, std::memory_order_release); return; }  
                 
-                float basePitch = (isCapo || (activeMode==4 && isWhammy)) ? fxMem[4] : 0.0f; 
+                float basePitch = (isCapo || (activeMode==4 && isWhammy)) ? fxMem[4] : 0.0f;
+                float capoR = powf(2.0f, basePitch / 12.0f);
+                globalCapoRatio.store(capoR, std::memory_order_release);
+                globalInvCapoRatio.store((capoR > 1e-4f) ? (1.0f / capoR) : 1.0f, std::memory_order_release);
                 float toeBend = fxMem[0], heelBend = fxMem[1], harmRatioMem = fxMem[3], chorusRatioMem = fxMem[7], vibHzMem = fxMem[9];  
                   
                 for(int i=0; i<16384; i++) { 

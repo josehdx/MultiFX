@@ -207,14 +207,14 @@ inline bool executePendingRoutingApply() {
 
     settingsNeedSaving = true;
     lastParameterChangeTime = millis();
-    DBG_PRINTF("[ROUTING] Applied SW=%u FZ=%u SY=%u PD=%u/%u VB=%u CH=%u\n",
+    DBG_PRINTF("[ROUTING] Applied SW=%u FZ=%u SY=%u PD=%u/%u VB=%u CH=%u FLG=0x%02X\n",
                nextRouting.swellPos, nextRouting.freezeMode, nextRouting.synthPos,
                nextRouting.padSource, nextRouting.padEnvScope,
-               nextRouting.vibTarget, nextRouting.chorusOut);
+               nextRouting.vibTarget, nextRouting.chorusOut, nextRouting.routingFlags);
     return true;
 }
 
-// Broadcast current Modular FX Routing over BLE-MIDI (CC 20..23, 29..30)
+// Broadcast current Modular FX Routing over BLE-MIDI (CC 20..23, 29..31)
 inline void broadcastFxRoutingOverBle(const FxRoutingState& r) {
     BluetoothManager::sendMidiToHost(0xB0, RoutingMidiCC::SWELL_POS,   encodeSwellPositionCC(r.swellPos));
     BluetoothManager::sendMidiToHost(0xB0, RoutingMidiCC::FREEZE_MODE, encodeFreezeRouteCC(r.freezeMode));
@@ -222,6 +222,28 @@ inline void broadcastFxRoutingOverBle(const FxRoutingState& r) {
     BluetoothManager::sendMidiToHost(0xB0, RoutingMidiCC::PAD_ROUTE,   encodePadRouteCC(r.padSource, r.padEnvScope));
     BluetoothManager::sendMidiToHost(0xB0, RoutingMidiCC::VIB_TARGET,  encodeVibratoTargetCC(r.vibTarget));
     BluetoothManager::sendMidiToHost(0xB0, RoutingMidiCC::CHORUS_OUT,  encodeChorusOutputCC(r.chorusOut));
+    BluetoothManager::sendMidiToHost(0xB0, RoutingMidiCC::HUB_FLAGS,   encodeHubFlagsCC(r.routingFlags));
+}
+
+inline void updateChainEditStatusMessage(int slot) {
+    FxRoutingState liveSnap;
+    FxRoutingState draftSnap;
+    {
+        CriticalSectionGuard lock(MidiRouter::paramMux);
+        liveSnap = activeFxRouting;
+        draftSnap = draftFxRouting;
+    }
+    char liveVal[8] = {};
+    char draftVal[8] = {};
+    formatChainSlotValue(slot, liveSnap, liveVal);
+    formatChainSlotValue(slot, draftSnap, draftVal);
+    if (strcmp(liveVal, draftVal) != 0) {
+        snprintf(uiDebugMessage, sizeof(uiDebugMessage), "%s:%s->%s*",
+                 chainSlotShortName(slot), liveVal, draftVal);
+    } else {
+        snprintf(uiDebugMessage, sizeof(uiDebugMessage), "%s:%s [LIVE]",
+                 chainSlotShortName(slot), liveVal);
+    }
 }
 
 inline void enterChainEditMode() {
@@ -229,13 +251,15 @@ inline void enterChainEditMode() {
         CriticalSectionGuard lock(MidiRouter::paramMux);
         draftFxRouting = activeFxRouting;
     }
-    for (int i = 0; i < 5; i++) {
-        chainEditAnchorPar[i] = pedals.getCalPar(i);
+    for (int i = 0; i < 10; i++) {
+        chainEditAnchorPar[i] = pedals.getCalPar(i % 5);
         chainEditPotPickedUp[i] = false;
     }
-    chainEditSlot = 0;
+    // Open directly on the routing slot matching the currently displayed effect
+    chainEditSlot = modeToChainSlot(activeEffectMode.load(std::memory_order_acquire));
+    chainEditAnchorPar[chainEditSlot] = pedals.getCalPar(0);
     isChainEditMode = true;
-    snprintf(uiDebugMessage, sizeof(uiDebugMessage), "CHAIN EDIT");
+    updateChainEditStatusMessage(chainEditSlot);
 }
 
 inline void cancelChainEditMode() {
@@ -267,47 +291,65 @@ inline bool commitChainEditMode() {
 }
 
 inline void applyChainPotValue(int slot, uint8_t val7) {
-    val7 &= 0x7F;
-    CriticalSectionGuard lock(MidiRouter::paramMux);
-    switch (slot) {
-        case 0:
-            draftFxRouting.swellPos = static_cast<uint8_t>(decodeSwellPositionCC(val7));
-            break;
-        case 1:
-            draftFxRouting.synthPos = static_cast<uint8_t>(decodeSynthPositionCC(val7));
-            break;
-        case 2:
-            draftFxRouting.freezeMode = static_cast<uint8_t>(decodeFreezeRouteCC(val7));
-            break;
-        case 3:
-            decodePadRouteCC(val7, draftFxRouting.padSource, draftFxRouting.padEnvScope);
-            break;
-        case 4: {
-            // 6 detented zones combining VibratoTarget (3) x ChorusOutputMode (2)
-            if (val7 <= 21) {
-                draftFxRouting.vibTarget = static_cast<uint8_t>(VibratoTarget::WHAMMY_ONLY);
-                draftFxRouting.chorusOut = static_cast<uint8_t>(ChorusOutputMode::SHARED_DIFFUSER);
-            } else if (val7 <= 42) {
-                draftFxRouting.vibTarget = static_cast<uint8_t>(VibratoTarget::GLOBAL_PITCH_BUS);
-                draftFxRouting.chorusOut = static_cast<uint8_t>(ChorusOutputMode::SHARED_DIFFUSER);
-            } else if (val7 <= 63) {
-                draftFxRouting.vibTarget = static_cast<uint8_t>(VibratoTarget::HARMONY_ONLY);
-                draftFxRouting.chorusOut = static_cast<uint8_t>(ChorusOutputMode::SHARED_DIFFUSER);
-            } else if (val7 <= 84) {
-                draftFxRouting.vibTarget = static_cast<uint8_t>(VibratoTarget::WHAMMY_ONLY);
-                draftFxRouting.chorusOut = static_cast<uint8_t>(ChorusOutputMode::DIRECT_MIXDOWN);
-            } else if (val7 <= 105) {
-                draftFxRouting.vibTarget = static_cast<uint8_t>(VibratoTarget::GLOBAL_PITCH_BUS);
-                draftFxRouting.chorusOut = static_cast<uint8_t>(ChorusOutputMode::DIRECT_MIXDOWN);
-            } else {
-                draftFxRouting.vibTarget = static_cast<uint8_t>(VibratoTarget::HARMONY_ONLY);
-                draftFxRouting.chorusOut = static_cast<uint8_t>(ChorusOutputMode::DIRECT_MIXDOWN);
+    val7 &= 0x7Fu;
+    const int s = (slot % 10 + 10) % 10;
+    {
+        CriticalSectionGuard lock(MidiRouter::paramMux);
+        uint8_t flags = sanitizeRoutingFlags(draftFxRouting.routingFlags);
+        switch (s) {
+            case 0: // SW: PRE, PFZ, PIT, MIX
+                draftFxRouting.swellPos = static_cast<uint8_t>(decodeSwellPositionCC(val7));
+                break;
+            case 1: // SY: PFZ, AFZ, PWH, PHR
+                draftFxRouting.synthPos = static_cast<uint8_t>(decodeSynthPositionCC(val7));
+                break;
+            case 2: // FZ: PSY, SER, DRN, PHD
+                draftFxRouting.freezeMode = static_cast<uint8_t>(decodeFreezeRouteCC(val7));
+                break;
+            case 3: // PD: 8 zones (4 taps x Global/Local)
+                decodePadRouteCC(val7, draftFxRouting.padSource, draftFxRouting.padEnvScope);
+                break;
+            case 4: { // FB: 6 zones = 3 FeedbackSourceTap x 2 FB_DECOUPLE_BEND
+                const uint8_t zone = (val7 <= 21) ? 0 : (val7 <= 42) ? 1 : (val7 <= 63) ? 2 :
+                                     (val7 <= 84) ? 3 : (val7 <= 105) ? 4 : 5;
+                const FeedbackSourceTap tap = static_cast<FeedbackSourceTap>(zone % 3);
+                flags = withFeedbackSourceTap(flags, tap);
+                if (zone >= 3) flags |= RoutingFlags::FB_DECOUPLE_BEND;
+                else           flags = static_cast<uint8_t>(flags & ~RoutingFlags::FB_DECOUPLE_BEND);
+                draftFxRouting.routingFlags = sanitizeRoutingFlags(flags);
+                break;
             }
-            break;
+            case 5: // VB: WH, GLB, HR, W+H, CH
+                draftFxRouting.vibTarget = static_cast<uint8_t>(decodeVibratoTargetCC(val7));
+                break;
+            case 6: { // CH: 4 zones = Diffuser/Direct x Bend/Fixed
+                const uint8_t zone = (val7 <= 31) ? 0 : (val7 <= 63) ? 1 : (val7 <= 95) ? 2 : 3;
+                draftFxRouting.chorusOut = static_cast<uint8_t>(zone & 0x01u);
+                if (zone >= 2) flags |= RoutingFlags::CH_DECOUPLE_BEND;
+                else           flags = static_cast<uint8_t>(flags & ~RoutingFlags::CH_DECOUPLE_BEND);
+                draftFxRouting.routingFlags = sanitizeRoutingFlags(flags);
+                break;
+            }
+            case 7: // WH: BND vs LCK (WH_LOCK_BENDER)
+                if (val7 >= 64) flags |= RoutingFlags::WH_LOCK_BENDER;
+                else            flags = static_cast<uint8_t>(flags & ~RoutingFlags::WH_LOCK_BENDER);
+                draftFxRouting.routingFlags = sanitizeRoutingFlags(flags);
+                break;
+            case 8: // HR: BND vs FIX (HR_DECOUPLE_BEND)
+                if (val7 >= 64) flags |= RoutingFlags::HR_DECOUPLE_BEND;
+                else            flags = static_cast<uint8_t>(flags & ~RoutingFlags::HR_DECOUPLE_BEND);
+                draftFxRouting.routingFlags = sanitizeRoutingFlags(flags);
+                break;
+            case 9: // CP: ALL vs W+H (CP_PRIMARY_HARMONY_ONLY)
+                if (val7 >= 64) flags |= RoutingFlags::CP_PRIMARY_HARMONY_ONLY;
+                else            flags = static_cast<uint8_t>(flags & ~RoutingFlags::CP_PRIMARY_HARMONY_ONLY);
+                draftFxRouting.routingFlags = sanitizeRoutingFlags(flags);
+                break;
+            default:
+                break;
         }
-        default:
-            break;
     }
+    updateChainEditStatusMessage(s);
 }
 
 // Non-blocking trigger

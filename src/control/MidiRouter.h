@@ -69,6 +69,7 @@ public:
             case RoutingMidiCC::PAD_ROUTE:
             case RoutingMidiCC::VIB_TARGET:
             case RoutingMidiCC::CHORUS_OUT:
+            case RoutingMidiCC::HUB_FLAGS:
                 action.event = MidiEvent::ROUTING_UPDATE;
                 break;
             case 24: case 25: case 26: case 27: case 28:

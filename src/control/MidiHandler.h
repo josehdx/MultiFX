@@ -259,6 +259,9 @@ inline bool channelMessageCallback(ChannelMessage cm) {
                 case RoutingMidiCC::CHORUS_OUT:
                     nextRouting.chorusOut = static_cast<uint8_t>(decodeChorusOutputCC(val7));
                     break;
+                case RoutingMidiCC::HUB_FLAGS:
+                    nextRouting.routingFlags = decodeHubFlagsCC(val7);
+                    break;
                 default:
                     break;
             }

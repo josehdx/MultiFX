@@ -4,13 +4,14 @@
 
 - **Repository:** `MultiFX`
 - **Detected Stack:** `Arduino / PlatformIO` (`arduino`)
-- **Tracked/Text Files Scanned:** `60` files (382.6 KB excluding build/cache/binary/secrets)
+- **Tracked/Text Files Scanned:** `60` files (402.6 KB excluding build/cache/binary/secrets)
 - **Top File Types:** `.h` (41), `.md` (7), `(no ext)` (5), `.csv` (2), `.cpp` (2), `.txt` (1), `.ini` (1), `.yml` (1)
 
 ## Git Status, Recent Commits & Redacted Env
 ```
 
 -- git log -n 8 --oneline --
+8ec8c2f sync
 c255539 sync
 bfd9e73 syn
 c94de7e sync
@@ -18,7 +19,6 @@ fa325ec sync
 a6d8f1e sync
 9b0f1cd sync
 ed9f6fe sync
-9dfe50c fw update
 ```
 
 ## Project File Tree (Filtered)
@@ -28,7 +28,7 @@ ed9f6fe sync
   .snapshotignore                                                   255 bytes
   AGENTS.md                                                        2725 bytes
   AUDIT_RULES.md                                                  17230 bytes
-  CHANGELOG.md                                                     3050 bytes
+  CHANGELOG.md                                                     3301 bytes
   CLAUDE.md                                                        1198 bytes
   GEMINI.md                                                        5715 bytes
   HARDWARE_REF.md                                                 10490 bytes
@@ -43,33 +43,33 @@ ed9f6fe sync
   src/idf_component.yml                                              29 bytes
   src/control/AdcDmaSampler.h                                      7732 bytes
   src/control/Config.h                                             3178 bytes
-  src/control/InputManager.h                                      18453 bytes
-  src/control/MidiHandler.h                                       12373 bytes
-  src/control/MidiRouter.h                                         5114 bytes
+  src/control/InputManager.h                                      18386 bytes
+  src/control/MidiHandler.h                                       12518 bytes
+  src/control/MidiRouter.h                                         5157 bytes
   src/control/PedalManager.h                                      23212 bytes
-  src/core/RoutingConfig.h                                         9719 bytes
+  src/core/RoutingConfig.h                                        20282 bytes
   src/core/SpinlockGuard.h                                          904 bytes
-  src/core/SystemActions.h                                        19077 bytes
+  src/core/SystemActions.h                                        21372 bytes
   src/core/SystemBootloader.h                                      7932 bytes
-  src/core/SystemState.cpp                                         7467 bytes
-  src/core/SystemState.h                                           7971 bytes
+  src/core/SystemState.cpp                                         7429 bytes
+  src/core/SystemState.h                                           7973 bytes
   src/core/main.cpp                                                9565 bytes
   src/dsp/AudioBufferManager.h                                     4560 bytes
-  src/dsp/AudioPipeline.h                                         26975 bytes
+  src/dsp/AudioPipeline.h                                         31161 bytes
   src/dsp/AudioTask.h                                              6459 bytes
-  src/dsp/DSPEngine.h                                             12488 bytes
-  src/dsp/LUTManager.h                                             5379 bytes
+  src/dsp/DSPEngine.h                                             12576 bytes
+  src/dsp/LUTManager.h                                             5753 bytes
   src/dsp/LUTTask.h                                                2525 bytes
   src/dsp/MixdownHeadroom.h                                        2961 bytes
   src/dsp/effects/FX_Capo.h                                         305 bytes
   src/dsp/effects/FX_Chorus.h                                       573 bytes
-  src/dsp/effects/FX_Feedback.h                                    3038 bytes
+  src/dsp/effects/FX_Feedback.h                                    3252 bytes
   src/dsp/effects/FX_Freeze.h                                      2732 bytes
   src/dsp/effects/FX_Harmony.h                                      228 bytes
   src/dsp/effects/FX_Pad.h                                         1461 bytes
   src/dsp/effects/FX_Swell.h                                        560 bytes
   src/dsp/effects/FX_Synth.h                                       1184 bytes
-  src/dsp/effects/FX_Vibrato.h                                      582 bytes
+  src/dsp/effects/FX_Vibrato.h                                      780 bytes
   src/dsp/effects/FX_Whammy.h                                       269 bytes
   src/dsp/effects/MonoPolyTracker.h                               19415 bytes
   src/hardware/BluetoothManager.h                                 27410 bytes
@@ -77,7 +77,7 @@ ed9f6fe sync
   src/hardware/I2SManager.h                                        3907 bytes
   src/hardware/PowerManager.h                                      3638 bytes
   src/hardware/USBMscManager.h                                    11760 bytes
-  src/system/DisplayManager.h                                     24051 bytes
+  src/system/DisplayManager.h                                     26311 bytes
   src/system/FirmwareManager.h                                    11811 bytes
   src/system/SerialMonitor.h                                       5724 bytes
   src/system/SettingsManager.h                                     3547 bytes
@@ -282,7 +282,7 @@ ed9f6fe sync
    43: ---
    44: 
    45: ## Firmware Version & Automation Layers
-   46: - **Firmware Release Stamp (`VERSION.txt`):** Canonical SemVer string (`1.0.11`, injected as `-D FW_VERSION` at build time via `scripts/pio_version.py` and auto-bumped on commit via `.githooks/pre-commit` + `scripts/bump_version.py`).
+   46: - **Firmware Release Stamp (`VERSION.txt`):** Canonical SemVer string (`1.0.12`, injected as `-D FW_VERSION` at build time via `scripts/pio_version.py` and auto-bumped on commit via `.githooks/pre-commit` + `scripts/bump_version.py`).
    47: - **Layer 1 — Build, Logged USB-Serial Upload & USB-MSC OTA Deploy (`scripts/upload_fw.sh`, `scripts/deploy_ota.sh`, `.vscode/tasks.json`):** Uploads via USB-Serial (`logs/upload/latest.log`, optional `--monitor` -> `logs/monitor/latest.log`) or stages `firmware.bin <= 4 MB` onto the `ffat` USB MSC drive (`logs/deploy_ota/latest.log`), preserving `nvs`.
    48: - **Layer 2 — Zero-Hardware Build & Static Gate (`scripts/verify_build.sh`):** Verifies `VERSION.txt` sync, Python/Bash syntax, `pio run -e lilygo-t-display-s3`, `compile_commands.json`, and `cppcheck` on `src/`.
    49: - **Layer 3 — Host-Native DSP & MIDI Unit Tests (`pio test -e native`, `test/test_native/test_main.cpp`):** Runs pitch LUT, battery curve, MIDI CC routing, ring-buffer wrap, and `NaN`/`Inf` safety checks natively on macOS.
@@ -409,58 +409,62 @@ ed9f6fe sync
    89: - **Zero-Hallucination Quote Rule:** Any finding whose quoted snippet does not appear verbatim in the cited file is invalid and MUST be dropped before Stage 5 / final reporting.
 ```
 
-### `CHANGELOG.md` (3050 bytes, 50 lines)
+### `CHANGELOG.md` (3301 bytes, 54 lines)
 ```markdown
     1: # MultiFX Firmware — Changelog
     2: 
-    3: ## [1.0.11] — 2027-01-01
+    3: ## [1.0.12] — 2027-01-01
     4: ### Changed
-    5: - Automated pre-commit firmware bump covering `.snapshotignore`, `AI_SNAPSHOT.md`, `src/control/InputManager.h`, `src/control/MidiHandler.h`, `src/control/MidiRouter.h`, `src/core/RoutingConfig.h` (+10 more).
+    5: - Automated pre-commit firmware bump covering `AI_SNAPSHOT.md`, `src/control/InputManager.h`, `src/control/MidiHandler.h`, `src/control/MidiRouter.h`, `src/dsp/AudioPipeline.h`, `src/dsp/DSPEngine.h` (+7 more).
     6: 
-    7: ## [1.0.10] — 2026-12-27
+    7: ## [1.0.11] — 2027-01-01
     8: ### Changed
-    9: - Automated pre-commit firmware bump covering `.vscode/settings.json`, `AI_SNAPSHOT.md`, `src/control/Config.h`, `src/control/PedalManager.h`.
+    9: - Automated pre-commit firmware bump covering `.snapshotignore`, `AI_SNAPSHOT.md`, `src/control/InputManager.h`, `src/control/MidiHandler.h`, `src/control/MidiRouter.h`, `src/core/RoutingConfig.h` (+10 more).
    10: 
-   11: ## [1.0.9] — 2026-12-26
+   11: ## [1.0.10] — 2026-12-27
    12: ### Changed
-   13: - Automated pre-commit firmware bump covering `AI_SNAPSHOT.md`, `src/control/AdcDmaSampler.h`, `src/control/Config.h`, `src/control/InputManager.h`, `src/control/PedalManager.h`, `src/core/SystemActions.h` (+2 more).
+   13: - Automated pre-commit firmware bump covering `.vscode/settings.json`, `AI_SNAPSHOT.md`, `src/control/Config.h`, `src/control/PedalManager.h`.
    14: 
-   15: ## [1.0.8] — 2026-12-26
+   15: ## [1.0.9] — 2026-12-26
    16: ### Changed
    17: - Automated pre-commit firmware bump covering `AI_SNAPSHOT.md`, `src/control/AdcDmaSampler.h`, `src/control/Config.h`, `src/control/InputManager.h`, `src/control/PedalManager.h`, `src/core/SystemActions.h` (+2 more).
    18: 
-   19: ## [1.0.7] — 2026-12-17
+   19: ## [1.0.8] — 2026-12-26
    20: ### Changed
-   21: - Automated pre-commit firmware bump covering `AGENTS.md`, `AI_SNAPSHOT.md`, `AUDIT_RULES.md`, `CLAUDE.md`, `GEMINI.md`, `HARDWARE_REF.md` (+4 more).
+   21: - Automated pre-commit firmware bump covering `AI_SNAPSHOT.md`, `src/control/AdcDmaSampler.h`, `src/control/Config.h`, `src/control/InputManager.h`, `src/control/PedalManager.h`, `src/core/SystemActions.h` (+2 more).
    22: 
-   23: ## [1.0.6] — 2026-12-15
+   23: ## [1.0.7] — 2026-12-17
    24: ### Changed
-   25: - Automated pre-commit firmware bump covering `AI_SNAPSHOT.md`, `scripts/__pycache__/bump_version.cpython-314.pyc`, `scripts/__pycache__/hil_soak_test.cpython-314.pyc`, `scripts/__pycache__/pio_version.cpython-314.pyc`, `scripts/__pycache__/verify_kicad_pinmap.cpython-314.pyc`.
+   25: - Automated pre-commit firmware bump covering `AGENTS.md`, `AI_SNAPSHOT.md`, `AUDIT_RULES.md`, `CLAUDE.md`, `GEMINI.md`, `HARDWARE_REF.md` (+4 more).
    26: 
-   27: ## [1.0.5] — 2026-12-14
+   27: ## [1.0.6] — 2026-12-15
    28: ### Changed
-   29: - Automated pre-commit firmware bump covering `AI_SNAPSHOT.md`.
+   29: - Automated pre-commit firmware bump covering `AI_SNAPSHOT.md`, `scripts/__pycache__/bump_version.cpython-314.pyc`, `scripts/__pycache__/hil_soak_test.cpython-314.pyc`, `scripts/__pycache__/pio_version.cpython-314.pyc`, `scripts/__pycache__/verify_kicad_pinmap.cpython-314.pyc`.
    30: 
-   31: ## [1.0.4] — 2026-12-14
+   31: ## [1.0.5] — 2026-12-14
    32: ### Changed
-   33: - Automated pre-commit firmware bump covering `.gitignore`, `build.log`.
+   33: - Automated pre-commit firmware bump covering `AI_SNAPSHOT.md`.
    34: 
-   35: ## [1.0.3] — 2026-12-13
+   35: ## [1.0.4] — 2026-12-14
    36: ### Changed
-   37: - Automated pre-commit firmware bump covering `AUDIT_RULES.md`, `HARDWARE_REF.md`, `build.log`, `src/core/SystemActions.h`, `src/core/SystemBootloader.h`, `src/core/SystemState.cpp` (+7 more).
+   37: - Automated pre-commit firmware bump covering `.gitignore`, `build.log`.
    38: 
-   39: ## [1.0.2] — 2026-12-13
+   39: ## [1.0.3] — 2026-12-13
    40: ### Changed
-   41: - Automated pre-commit firmware bump covering `build.log`, `src/control/MidiHandler.h`, `src/control/MidiRouter.h`, `src/core/SystemActions.h`, `src/core/SystemBootloader.h`, `src/core/SystemState.cpp` (+11 more).
+   41: - Automated pre-commit firmware bump covering `AUDIT_RULES.md`, `HARDWARE_REF.md`, `build.log`, `src/core/SystemActions.h`, `src/core/SystemBootloader.h`, `src/core/SystemState.cpp` (+7 more).
    42: 
-   43: ## [1.0.1] — 2026-12-11
+   43: ## [1.0.2] — 2026-12-13
    44: ### Changed
-   45: - Automated pre-commit firmware bump covering `.gitignore`, `.vscode/tasks.json`, `logs/verify_build/verify_build_20261211_184624.log`, `platformio.ini`, `scripts/__pycache__/bump_version.cpython-314.pyc`, `scripts/__pycache__/hil_soak_test.cpython-314.pyc` (+25 more).
+   45: - Automated pre-commit firmware bump covering `build.log`, `src/control/MidiHandler.h`, `src/control/MidiRouter.h`, `src/core/SystemActions.h`, `src/core/SystemBootloader.h`, `src/core/SystemState.cpp` (+11 more).
    46: 
-   47: ## [1.0.0] — 2026-12-11
-   48: ### Added
-   49: - Canonical `VERSION.txt` release tracking (`-D FW_VERSION` via `scripts/pio_version.py`) and `.githooks/pre-commit` auto-versioning.
-   50: - Five-layer automation suite: USB-MSC OTA deployment (`scripts/deploy_ota.sh`), zero-hardware build/static gate (`scripts/verify_build.sh`), host-native C++ DSP/MIDI unit tests (`test/test_native/test_main.cpp`), HIL USB-MIDI soak & core-dump decoder (`scripts/hil_soak_test.py`, `scripts/decode_coredump.sh`), and KiCad-to-firmware pinout verifier (`scripts/verify_kicad_pinmap.py`).
+   47: ## [1.0.1] — 2026-12-11
+   48: ### Changed
+   49: - Automated pre-commit firmware bump covering `.gitignore`, `.vscode/tasks.json`, `logs/verify_build/verify_build_20261211_184624.log`, `platformio.ini`, `scripts/__pycache__/bump_version.cpython-314.pyc`, `scripts/__pycache__/hil_soak_test.cpython-314.pyc` (+25 more).
+   50: 
+   51: ## [1.0.0] — 2026-12-11
+   52: ### Added
+   53: - Canonical `VERSION.txt` release tracking (`-D FW_VERSION` via `scripts/pio_version.py`) and `.githooks/pre-commit` auto-versioning.
+   54: - Five-layer automation suite: USB-MSC OTA deployment (`scripts/deploy_ota.sh`), zero-hardware build/static gate (`scripts/verify_build.sh`), host-native C++ DSP/MIDI unit tests (`test/test_native/test_main.cpp`), HIL USB-MIDI soak & core-dump decoder (`scripts/hil_soak_test.py`, `scripts/decode_coredump.sh`), and KiCad-to-firmware pinout verifier (`scripts/verify_kicad_pinmap.py`).
 ```
 
 ### `CLAUDE.md` (1198 bytes, 16 lines)
@@ -866,7 +870,7 @@ ed9f6fe sync
    54: static constexpr float    PEDAL_UNPLUG_RAW_THRESHOLD  = 4050.0f;
 ```
 
-### `src/control/InputManager.h` (18453 bytes, 359 lines)
+### `src/control/InputManager.h` (18386 bytes, 358 lines)
 ```cpp
     1: #pragma once
     2: #include "SystemState.h"
@@ -985,73 +989,73 @@ ed9f6fe sync
   115:                                     cs.fxMem[i]=activeDSP->fxMem[i];
   116:                                     for(int p=0; p<5; p++) cs.params[i][p]=activeDSP->params[i][p];
   117:                                 }
-  ... (179 middle lines omitted in --sliced mode) ...
-  297:                 // 14-bit Pitch Bend on Channel 3 (no legacy delta gate)
-  298:                 Control_Surface.sendPitchBend(Channel_3, static_cast<uint16_t>(valC));
-  299:                 const bool isSnapC = (valC == 0 || valC == 8192 || valC == 16383);
-  300:                 if (isSnapC || static_cast<uint32_t>(nowMs - lastBleSendC) >= 10u) {
-  301:                     lastBleSendC = nowMs;
-  302:                     BluetoothManager::sendMidiToHost(0xE2, static_cast<uint8_t>(valC & 0x7F), msb);
-  303:                 }
-  304:             }
-  305:             pedals.updateLastMidiC();
-  306:         }
-  307: 
-  308:         // PAR knobs: only PAR1 (i < 1) is active on TARGET_LILYGO; PAR1-5 on other targets
-  309: #if defined(TARGET_LILYGO)
-  310:         static constexpr int kActiveParCount = 1;
-  311: #else
-  312:         static constexpr int kActiveParCount = 5;
-  313: #endif
-  314:         for (int i = 0; i < kActiveParCount; i++) {
-  315:             int currentParVal = pedals.getCalPar(i);
-  316:             int deltaPar = abs(currentParVal - pedals.getLastMidiPar(i));
-  317: 
-  318:             if (isKnobEditMode && isChainEditMode) {
-  319:                 const int targetSlot = (kActiveParCount == 1) ? static_cast<int>(chainEditSlot % 5) : i;
-  320:                 if (!chainEditPotPickedUp[targetSlot]) {
-  321:                     if (abs(currentParVal - chainEditAnchorPar[targetSlot]) >= 6) {
-  322:                         chainEditPotPickedUp[targetSlot] = true;
-  323:                     } else {
-  324:                         continue;
-  325:                     }
-  326:                 }
-  327:                 if (deltaPar >= MIDI_HYST_7BIT_CC) {
-  328:                     pedals.updateLastMidiPar(i);
-  329:                     lastActivityTime = nowMs;
-  330:                     applyChainPotValue(targetSlot, static_cast<uint8_t>(currentParVal & 0x7F));
-  331:                 }
-  332:                 continue;
-  333:             }
-  334: 
-  335:             // Standard 7-bit CC threshold (96-count 14-bit hysteresis already applied in PedalDspProcessor).
-  336:             if (deltaPar >= MIDI_HYST_7BIT_CC) {
-  337:                 pedals.updateLastMidiPar(i);
-  338:                 lastActivityTime = nowMs;
-  339: 
-  340:                 uint8_t ccCoarse = static_cast<uint8_t>(24 + i);
-  341:                 uint8_t val = static_cast<uint8_t>(currentParVal & 0x7F);
-  342: 
-  343:                 // Update internal DSP state
-  344:                 int currentMode = activeEffectMode.load(std::memory_order_acquire);
-  345:                 {
-  346:                     CriticalSectionGuard lock(MidiRouter::paramMux);
-  347:                     MidiRouter::updateParameter(ccCoarse, val, currentMode, effectMemory, fxParams, lutNeedsUpdate, dspNeedsCommit, feedbackIntervalIdx, isMonoPolyActive.load(std::memory_order_acquire), &monoPolyAlgo);
-  348:                     settingsNeedSaving = true;
-  349:                     lastParameterChangeTime = nowMs;
-  350:                 }
-  351: 
-  352:                 // Forward 7-bit CC via USB-MIDI
-  353:                 Control_Surface.sendControlChange({ccCoarse, Channel_1}, val);
-  354:                 // Forward 7-bit CC via BLE-MIDI
-  355:                 BluetoothManager::sendMidiToHost(0xB0, ccCoarse, val);
-  356:             }
-  357:         }
-  358:     }
-  359: };
+  ... (178 middle lines omitted in --sliced mode) ...
+  296:                 // 14-bit Pitch Bend on Channel 3 (no legacy delta gate)
+  297:                 Control_Surface.sendPitchBend(Channel_3, static_cast<uint16_t>(valC));
+  298:                 const bool isSnapC = (valC == 0 || valC == 8192 || valC == 16383);
+  299:                 if (isSnapC || static_cast<uint32_t>(nowMs - lastBleSendC) >= 10u) {
+  300:                     lastBleSendC = nowMs;
+  301:                     BluetoothManager::sendMidiToHost(0xE2, static_cast<uint8_t>(valC & 0x7F), msb);
+  302:                 }
+  303:             }
+  304:             pedals.updateLastMidiC();
+  305:         }
+  306: 
+  307:         // PAR knobs: only PAR1 (i < 1) is active on TARGET_LILYGO; PAR1-5 on other targets
+  308: #if defined(TARGET_LILYGO)
+  309:         static constexpr int kActiveParCount = 1;
+  310: #else
+  311:         static constexpr int kActiveParCount = 5;
+  312: #endif
+  313:         for (int i = 0; i < kActiveParCount; i++) {
+  314:             int currentParVal = pedals.getCalPar(i);
+  315:             int deltaPar = abs(currentParVal - pedals.getLastMidiPar(i));
+  316: 
+  317:             if (isKnobEditMode && isChainEditMode) {
+  318:                 const int targetSlot = (kActiveParCount == 1) ? static_cast<int>(chainEditSlot % kChainEditSlotCount) : (((chainEditSlot >= 5) ? 5 : 0) + i);
+  319:                 if (!chainEditPotPickedUp[targetSlot]) {
+  320:                     if (abs(currentParVal - chainEditAnchorPar[targetSlot]) >= 6) {
+  321:                         chainEditPotPickedUp[targetSlot] = true;
+  322:                     } else {
+  323:                         continue;
+  324:                     }
+  325:                 }
+  326:                 if (deltaPar >= MIDI_HYST_7BIT_CC) {
+  327:                     pedals.updateLastMidiPar(i);
+  328:                     lastActivityTime = nowMs;
+  329:                     applyChainPotValue(targetSlot, static_cast<uint8_t>(currentParVal & 0x7F));
+  330:                 }
+  331:                 continue;
+  332:             }
+  333: 
+  334:             // Standard 7-bit CC threshold (96-count 14-bit hysteresis already applied in PedalDspProcessor).
+  335:             if (deltaPar >= MIDI_HYST_7BIT_CC) {
+  336:                 pedals.updateLastMidiPar(i);
+  337:                 lastActivityTime = nowMs;
+  338: 
+  339:                 uint8_t ccCoarse = static_cast<uint8_t>(24 + i);
+  340:                 uint8_t val = static_cast<uint8_t>(currentParVal & 0x7F);
+  341: 
+  342:                 // Update internal DSP state
+  343:                 int currentMode = activeEffectMode.load(std::memory_order_acquire);
+  344:                 {
+  345:                     CriticalSectionGuard lock(MidiRouter::paramMux);
+  346:                     MidiRouter::updateParameter(ccCoarse, val, currentMode, effectMemory, fxParams, lutNeedsUpdate, dspNeedsCommit, feedbackIntervalIdx, isMonoPolyActive.load(std::memory_order_acquire), &monoPolyAlgo);
+  347:                     settingsNeedSaving = true;
+  348:                     lastParameterChangeTime = nowMs;
+  349:                 }
+  350: 
+  351:                 // Forward 7-bit CC via USB-MIDI
+  352:                 Control_Surface.sendControlChange({ccCoarse, Channel_1}, val);
+  353:                 // Forward 7-bit CC via BLE-MIDI
+  354:                 BluetoothManager::sendMidiToHost(0xB0, ccCoarse, val);
+  355:             }
+  356:         }
+  357:     }
+  358: };
 ```
 
-### `src/control/MidiHandler.h` (12373 bytes, 272 lines)
+### `src/control/MidiHandler.h` (12518 bytes, 275 lines)
 ```cpp
     1: #pragma once
     2: #include "SystemState.h"
@@ -1170,10 +1174,7 @@ ed9f6fe sync
   115:                 pb2ToggleRequested = true; 
   116:             }
   117:             break;
-  ... (92 middle lines omitted in --sliced mode) ...
-  210:             break;
-  211:         }
-  212:         case MidiEvent::STEP_HEEL: {
+  ... (95 middle lines omitted in --sliced mode) ...
   213:             float step = (action.val >= 64) ? -1.0f : 1.0f;
   214:             {
   215:                 CriticalSectionGuard lock(MidiRouter::paramMux);
@@ -1223,20 +1224,23 @@ ed9f6fe sync
   259:                 case RoutingMidiCC::CHORUS_OUT:
   260:                     nextRouting.chorusOut = static_cast<uint8_t>(decodeChorusOutputCC(val7));
   261:                     break;
-  262:                 default:
-  263:                     break;
-  264:             }
-  265:             requestFxRoutingUpdate(nextRouting);
-  266:             break;
-  267:         }
-  268:         case MidiEvent::NONE: 
+  262:                 case RoutingMidiCC::HUB_FLAGS:
+  263:                     nextRouting.routingFlags = decodeHubFlagsCC(val7);
+  264:                     break;
+  265:                 default:
+  266:                     break;
+  267:             }
+  268:             requestFxRoutingUpdate(nextRouting);
   269:             break;
-  270:     }
-  271:     return false;
-  272: }
+  270:         }
+  271:         case MidiEvent::NONE: 
+  272:             break;
+  273:     }
+  274:     return false;
+  275: }
 ```
 
-### `src/control/MidiRouter.h` (5114 bytes, 136 lines)
+### `src/control/MidiRouter.h` (5157 bytes, 137 lines)
 ```cpp
     1: #pragma once
     2: 
@@ -1309,71 +1313,72 @@ ed9f6fe sync
    69:             case RoutingMidiCC::PAD_ROUTE:
    70:             case RoutingMidiCC::VIB_TARGET:
    71:             case RoutingMidiCC::CHORUS_OUT:
-   72:                 action.event = MidiEvent::ROUTING_UPDATE;
-   73:                 break;
-   74:             case 24: case 25: case 26: case 27: case 28:
-   75:                 action.event = MidiEvent::KNOB_UPDATE;
-   76:                 break;
-   77:             default:
-   78:                 action.event = MidiEvent::NONE;
-   79:                 break;
-   80:         }
-   81:         return action;
-   82:     }
-   83: 
-   84:     static inline void updateParameter(
-   85:         uint8_t cc, 
-   86:         uint8_t val, 
-   87:         int currentMode, 
-   88:         volatile float* effectMemory, 
-   89:         float fxParams[10][5], 
-   90:         volatile bool& lutNeedsUpdate, 
-   91:         std::atomic<bool>& dspNeedsCommit, 
-   92:         std::atomic<int>& feedbackIntervalIdx,
-   93:         bool monoPolyMode = false,
-   94:         std::atomic<int>* monoAlgoOut = nullptr) 
-   95:     {
-   96:         int paramIdx = (int)cc - 24;
-   97:         if (paramIdx < 0 || paramIdx >= 5) return;
-   98:         
-   99:         int safeMode = (currentMode % 10 + 10) % 10;
-  100:         float normalizedVal = (float)(val & 0x7F) / 127.0f;
-  101:         bool lutChanged = false;
-  102:         
-  103:         {
-  104:             CriticalSectionGuard lock(paramMux);
-  105:             
-  106:             if (safeMode == 0 && !monoPolyMode && paramIdx == 2) {
-  107:                 effectMemory[0] = roundf((normalizedVal * 48.0f) - 24.0f);
-  108:                 lutChanged = true;
-  109:             } 
-  110:             else if (safeMode == 0 && !monoPolyMode && paramIdx == 3) {
-  111:                 effectMemory[1] = roundf((normalizedVal * 48.0f) - 24.0f);
-  112:                 lutChanged = true;
-  113:             } 
-  114:             else {
-  115:                 fxParams[safeMode][paramIdx] = normalizedVal;
-  116:             }
-  117: 
-  118:             if (safeMode == 0 && monoPolyMode && paramIdx == 0 && monoAlgoOut != nullptr) {
-  119:                 int algoIdx = constrain((int)(normalizedVal * 4.99f), 0, 4);
-  120:                 monoAlgoOut->store(algoIdx, std::memory_order_release);
-  121:             }
-  122:             
-  123:             if (safeMode == 2 && paramIdx == 0) {
-  124:                 int fbIdx = constrain((int)(normalizedVal * 4.99f), 0, 4);
-  125:                 feedbackIntervalIdx.store(fbIdx, std::memory_order_release);
-  126:                 lutChanged = true;
-  127:             }
-  128:         }
-  129:         
-  130:         if (lutChanged) {
-  131:             lutNeedsUpdate = true;
-  132:             asyncLutUpdateRequested.store(true, std::memory_order_release);
-  133:         }
-  134:         dspNeedsCommit.store(true, std::memory_order_release);
-  135:     }
-  136: };
+   72:             case RoutingMidiCC::HUB_FLAGS:
+   73:                 action.event = MidiEvent::ROUTING_UPDATE;
+   74:                 break;
+   75:             case 24: case 25: case 26: case 27: case 28:
+   76:                 action.event = MidiEvent::KNOB_UPDATE;
+   77:                 break;
+   78:             default:
+   79:                 action.event = MidiEvent::NONE;
+   80:                 break;
+   81:         }
+   82:         return action;
+   83:     }
+   84: 
+   85:     static inline void updateParameter(
+   86:         uint8_t cc, 
+   87:         uint8_t val, 
+   88:         int currentMode, 
+   89:         volatile float* effectMemory, 
+   90:         float fxParams[10][5], 
+   91:         volatile bool& lutNeedsUpdate, 
+   92:         std::atomic<bool>& dspNeedsCommit, 
+   93:         std::atomic<int>& feedbackIntervalIdx,
+   94:         bool monoPolyMode = false,
+   95:         std::atomic<int>* monoAlgoOut = nullptr) 
+   96:     {
+   97:         int paramIdx = (int)cc - 24;
+   98:         if (paramIdx < 0 || paramIdx >= 5) return;
+   99:         
+  100:         int safeMode = (currentMode % 10 + 10) % 10;
+  101:         float normalizedVal = (float)(val & 0x7F) / 127.0f;
+  102:         bool lutChanged = false;
+  103:         
+  104:         {
+  105:             CriticalSectionGuard lock(paramMux);
+  106:             
+  107:             if (safeMode == 0 && !monoPolyMode && paramIdx == 2) {
+  108:                 effectMemory[0] = roundf((normalizedVal * 48.0f) - 24.0f);
+  109:                 lutChanged = true;
+  110:             } 
+  111:             else if (safeMode == 0 && !monoPolyMode && paramIdx == 3) {
+  112:                 effectMemory[1] = roundf((normalizedVal * 48.0f) - 24.0f);
+  113:                 lutChanged = true;
+  114:             } 
+  115:             else {
+  116:                 fxParams[safeMode][paramIdx] = normalizedVal;
+  117:             }
+  118: 
+  119:             if (safeMode == 0 && monoPolyMode && paramIdx == 0 && monoAlgoOut != nullptr) {
+  120:                 int algoIdx = constrain((int)(normalizedVal * 4.99f), 0, 4);
+  121:                 monoAlgoOut->store(algoIdx, std::memory_order_release);
+  122:             }
+  123:             
+  124:             if (safeMode == 2 && paramIdx == 0) {
+  125:                 int fbIdx = constrain((int)(normalizedVal * 4.99f), 0, 4);
+  126:                 feedbackIntervalIdx.store(fbIdx, std::memory_order_release);
+  127:                 lutChanged = true;
+  128:             }
+  129:         }
+  130:         
+  131:         if (lutChanged) {
+  132:             lutNeedsUpdate = true;
+  133:             asyncLutUpdateRequested.store(true, std::memory_order_release);
+  134:         }
+  135:         dspNeedsCommit.store(true, std::memory_order_release);
+  136:     }
+  137: };
 ```
 
 ### `src/control/PedalManager.h` (23212 bytes, 671 lines)
@@ -1561,188 +1566,188 @@ ed9f6fe sync
   671: };
 ```
 
-### `src/core/RoutingConfig.h` (9719 bytes, 237 lines)
+### `src/core/RoutingConfig.h` (20282 bytes, 511 lines)
 ```cpp
     1: #pragma once
     2: 
     3: #include <stdint.h>
-    4: #include <type_traits>
-    5: 
-    6: // ============================================================================
-    7: // Modular FX Routing Contract (Pitch Hub + Movable Blocks)
-    8: //
-    9: // IMPORTANT: Value 0 for EVERY enum MUST match the original factory firmware
-   10: // topology so zero-initialized / memset DSPCoreState instances boot cleanly
-   11: // with identical baseline signal routing.
-   12: // ============================================================================
-   13: 
-   14: enum class SwellPosition : uint8_t {
-   15:   POST_MIXDOWN = 0,  // Factory default: Master VCA after soft-clipper
-   16:   PRE_FX_INPUT = 1,  // Start of chain (inBuf), raw inSample still drives envBuf
-   17:   POST_FREEZE  = 2   // Between Freeze and Anchored Pitch Hub (delayIn)
-   18: };
-   19: 
-   20: enum class FreezeRouteMode : uint8_t {
-   21:   POST_SYNTH_SERIAL = 0,  // Factory default: Serial after Synth, feeds delayIn
-   22:   PRE_SYNTH_SERIAL  = 1,  // Serial before Synth
-   23:   PARALLEL_DRONE    = 2   // Live guitar feeds Pitch Hub; frozen pad routes to mixdown
-   24: };
-   25: 
-   26: enum class SynthPosition : uint8_t {
-   27:   PRE_FREEZE        = 0,  // Factory default: First serial audio FX on inBuf
-   28:   POST_FREEZE       = 1,  // Serial after Freeze on delayIn
-   29:   POST_WHAMMY_VOICE = 2   // Post-Whammy voice tap (w1Buf) before Pad LPF
-   30: };
-   31: 
-   32: enum class PadSourceTap : uint8_t {
-   33:   WHAMMY_W1  = 0,  // Factory default: Filters w1Buf (Whammy + Vibrato)
-   34:   CLEAN_DRY  = 1,  // Filters latency-aligned dryBuf
-   35:   HARMONY_W2 = 2   // Filters w2Buf (Harmony voice)
+    4: #include <stdio.h>
+    5: #include <string.h>
+    6: #include <type_traits>
+    7: 
+    8: // ============================================================================
+    9: // Modular FX Routing Contract (Pitch Hub + Movable Blocks + Hub Couplings)
+   10: //
+   11: // Value 0 for every enum & flag byte represents the baseline boot topology:
+   12: // - Swell defaults to PRE_FX_INPUT (Before Pitch Engine).
+   13: // - FxRoutingState remains an 8-byte trivially-copyable POD struct so
+   14: //   DSPCoreState double-buffer alignment and NVS storage size stay intact.
+   15: // ============================================================================
+   16: 
+   17: enum class SwellPosition : uint8_t {
+   18:   PRE_FX_INPUT = 0,  // Default: Before Pitch Engine (inBuf; raw input drives envBuf)
+   19:   POST_FREEZE  = 1,  // Pre-Hub after Freeze (delayIn)
+   20:   PITCH_VOICES = 2,  // Pitch Hub voices only (gates shifted voices; dryBuf keeps attack)
+   21:   POST_MIXDOWN = 3   // Post-Mixdown Master VCA after soft-limiter
+   22: };
+   23: 
+   24: enum class FreezeRouteMode : uint8_t {
+   25:   POST_SYNTH_SERIAL = 0,  // Default: Serial after Synth, feeds Pitch Hub (delayIn)
+   26:   PRE_SYNTH_SERIAL  = 1,  // Serial before Synth, feeds Pitch Hub
+   27:   PARALLEL_DRONE    = 2,  // Pre-Hub unshifted capture; plays direct to SUM/MIX
+   28:   POST_HUB_DRONE    = 3   // Post-Hub shifted capture (w1+w2); plays direct to SUM/MIX
+   29: };
+   30: 
+   31: enum class SynthPosition : uint8_t {
+   32:   PRE_FREEZE         = 0,  // Default: First pre-hub serial audio FX on inBuf
+   33:   POST_FREEZE        = 1,  // Pre-Hub after Freeze on delayIn
+   34:   POST_WHAMMY_VOICE  = 2,  // Post-Whammy voice tap (w1Buf)
+   35:   POST_HARMONY_VOICE = 3   // Post-Harmony voice tap (w2Buf)
    36: };
    37: 
-   38: enum class PadEnvScope : uint8_t {
-   39:   GLOBAL_INBUF    = 0,  // Factory default: Gates inBuf pre-Freeze
-   40:   PAD_BRANCH_ONLY = 1   // Gates only the Pad branch without dulling dry/whammy attack
-   41: };
-   42: 
-   43: enum class VibratoTarget : uint8_t {
-   44:   WHAMMY_ONLY      = 0,  // Factory default: Modulates spd1 only
-   45:   GLOBAL_PITCH_BUS = 1,  // Modulates Whammy + Harmony + Feedback pitch multiplier
-   46:   HARMONY_ONLY     = 2   // Modulates spd2 only
-   47: };
-   48: 
-   49: enum class ChorusOutputMode : uint8_t {
-   50:   SHARED_DIFFUSER = 0,  // Factory default: Shares 1024-smp all-pass diffuser with Pad
-   51:   DIRECT_MIXDOWN  = 1   // Routes w3Buf directly to mixdown, bypassing shared diffuser
-   52: };
-   53: 
-   54: // Unassigned BLE-MIDI CC numbers reserved for Modular FX Routing
-   55: namespace RoutingMidiCC {
-   56:   static constexpr uint8_t SWELL_POS   = 20;
-   57:   static constexpr uint8_t FREEZE_MODE = 21;
-   58:   static constexpr uint8_t SYNTH_POS   = 22;
-   59:   static constexpr uint8_t PAD_ROUTE   = 23;
-   60:   static constexpr uint8_t VIB_TARGET  = 29;
-   61:   static constexpr uint8_t CHORUS_OUT  = 30;
-   62: }
-   63: 
-   64: // Fixed 8-byte POD struct embedded inside DSPCoreState._padding
-   65: struct FxRoutingState {
-   66:   uint8_t swellPos;      // SwellPosition
-   67:   uint8_t freezeMode;    // FreezeRouteMode
-   68:   uint8_t synthPos;      // SynthPosition
-   69:   uint8_t padSource;     // PadSourceTap
-   70:   uint8_t padEnvScope;   // PadEnvScope
-   71:   uint8_t vibTarget;     // VibratoTarget
-   72:   uint8_t chorusOut;     // ChorusOutputMode
-   73:   uint8_t routingFlags;  // Reserved for future flags (must be 0)
-   74: };
-   75: 
-   76: static_assert(sizeof(FxRoutingState) == 8,
-   77:               "FxRoutingState must be exactly 8 bytes to preserve DSPCoreState alignment");
-   78: static_assert(std::is_trivially_copyable<FxRoutingState>::value,
-   79:               "FxRoutingState must be trivially copyable for double-buffered DSPCoreState");
-   80: 
-   81: inline FxRoutingState makeDefaultFxRouting() {
-   82:   FxRoutingState r = {0, 0, 0, 0, 0, 0, 0, 0};
-   83:   return r;
-   84: }
-   85: 
-   86: inline void sanitizeFxRouting(FxRoutingState& r) {
-   87:   if (r.swellPos > static_cast<uint8_t>(SwellPosition::POST_FREEZE)) {
-   88:     r.swellPos = static_cast<uint8_t>(SwellPosition::POST_MIXDOWN);
-   89:   }
-   90:   if (r.freezeMode > static_cast<uint8_t>(FreezeRouteMode::PARALLEL_DRONE)) {
-   91:     r.freezeMode = static_cast<uint8_t>(FreezeRouteMode::POST_SYNTH_SERIAL);
-   92:   }
-   93:   if (r.synthPos > static_cast<uint8_t>(SynthPosition::POST_WHAMMY_VOICE)) {
-   94:     r.synthPos = static_cast<uint8_t>(SynthPosition::PRE_FREEZE);
-   95:   }
-   96:   if (r.padSource > static_cast<uint8_t>(PadSourceTap::HARMONY_W2)) {
-   97:     r.padSource = static_cast<uint8_t>(PadSourceTap::WHAMMY_W1);
-   98:   }
-   99:   if (r.padEnvScope > static_cast<uint8_t>(PadEnvScope::PAD_BRANCH_ONLY)) {
-  100:     r.padEnvScope = static_cast<uint8_t>(PadEnvScope::GLOBAL_INBUF);
-  101:   }
-  102:   if (r.vibTarget > static_cast<uint8_t>(VibratoTarget::HARMONY_ONLY)) {
-  103:     r.vibTarget = static_cast<uint8_t>(VibratoTarget::WHAMMY_ONLY);
-  104:   }
-  105:   if (r.chorusOut > static_cast<uint8_t>(ChorusOutputMode::DIRECT_MIXDOWN)) {
-  106:     r.chorusOut = static_cast<uint8_t>(ChorusOutputMode::SHARED_DIFFUSER);
-  107:   }
-  108:   r.routingFlags = 0;
-  109: }
-  110: 
-  111: inline bool fxRoutingEquals(const FxRoutingState& a, const FxRoutingState& b) {
-  112:   return a.swellPos == b.swellPos &&
-  113:          a.freezeMode == b.freezeMode &&
-  114:          a.synthPos == b.synthPos &&
-  115:          a.padSource == b.padSource &&
-  116:          a.padEnvScope == b.padEnvScope &&
-  117:          a.vibTarget == b.vibTarget &&
-  ... (57 middle lines omitted in --sliced mode) ...
-  175: //   0..21  (0)   -> WHAMMY_W1  + GLOBAL_INBUF (default)
-  176: //  22..42  (32)  -> CLEAN_DRY  + GLOBAL_INBUF
-  177: //  43..63  (53)  -> HARMONY_W2 + GLOBAL_INBUF
-  178: //  64..84  (74)  -> WHAMMY_W1  + PAD_BRANCH_ONLY
-  179: //  85..105 (95)  -> CLEAN_DRY  + PAD_BRANCH_ONLY
-  180: // 106..127 (127) -> HARMONY_W2 + PAD_BRANCH_ONLY
-  181: inline void decodePadRouteCC(uint8_t ccVal, uint8_t& outTap, uint8_t& outEnvScope) {
-  182:   if (ccVal <= 21) {
-  183:     outTap = static_cast<uint8_t>(PadSourceTap::WHAMMY_W1);
-  184:     outEnvScope = static_cast<uint8_t>(PadEnvScope::GLOBAL_INBUF);
-  185:   } else if (ccVal <= 42) {
-  186:     outTap = static_cast<uint8_t>(PadSourceTap::CLEAN_DRY);
-  187:     outEnvScope = static_cast<uint8_t>(PadEnvScope::GLOBAL_INBUF);
-  188:   } else if (ccVal <= 63) {
-  189:     outTap = static_cast<uint8_t>(PadSourceTap::HARMONY_W2);
-  190:     outEnvScope = static_cast<uint8_t>(PadEnvScope::GLOBAL_INBUF);
-  191:   } else if (ccVal <= 84) {
-  192:     outTap = static_cast<uint8_t>(PadSourceTap::WHAMMY_W1);
-  193:     outEnvScope = static_cast<uint8_t>(PadEnvScope::PAD_BRANCH_ONLY);
-  194:   } else if (ccVal <= 105) {
-  195:     outTap = static_cast<uint8_t>(PadSourceTap::CLEAN_DRY);
-  196:     outEnvScope = static_cast<uint8_t>(PadEnvScope::PAD_BRANCH_ONLY);
-  197:   } else {
-  198:     outTap = static_cast<uint8_t>(PadSourceTap::HARMONY_W2);
-  199:     outEnvScope = static_cast<uint8_t>(PadEnvScope::PAD_BRANCH_ONLY);
-  200:   }
-  201: }
-  202: 
-  203: inline uint8_t encodePadRouteCC(uint8_t tap, uint8_t envScope) {
-  204:   const bool localEnv = (envScope == static_cast<uint8_t>(PadEnvScope::PAD_BRANCH_ONLY));
-  205:   switch (static_cast<PadSourceTap>(tap)) {
-  206:     case PadSourceTap::CLEAN_DRY:  return localEnv ? 95 : 32;
-  207:     case PadSourceTap::HARMONY_W2: return localEnv ? 127 : 53;
-  208:     case PadSourceTap::WHAMMY_W1:
-  209:     default:                       return localEnv ? 74 : 0;
-  210:   }
-  211: }
-  212: 
-  213: // CC 29: 0..42 = WHAMMY_ONLY, 43..84 = GLOBAL_PITCH_BUS, 85..127 = HARMONY_ONLY
-  214: inline VibratoTarget decodeVibratoTargetCC(uint8_t ccVal) {
-  215:   if (ccVal <= 42) return VibratoTarget::WHAMMY_ONLY;
-  216:   if (ccVal <= 84) return VibratoTarget::GLOBAL_PITCH_BUS;
-  217:   return VibratoTarget::HARMONY_ONLY;
-  218: }
-  219: 
-  220: inline uint8_t encodeVibratoTargetCC(uint8_t target) {
-  221:   switch (static_cast<VibratoTarget>(target)) {
-  222:     case VibratoTarget::GLOBAL_PITCH_BUS: return 64;
-  223:     case VibratoTarget::HARMONY_ONLY:     return 127;
-  224:     case VibratoTarget::WHAMMY_ONLY:
-  225:     default:                              return 0;
-  226:   }
-  227: }
-  228: 
-  229: // CC 30: 0..63 = SHARED_DIFFUSER, 64..127 = DIRECT_MIXDOWN
-  230: inline ChorusOutputMode decodeChorusOutputCC(uint8_t ccVal) {
-  231:   return (ccVal >= 64) ? ChorusOutputMode::DIRECT_MIXDOWN
-  232:                        : ChorusOutputMode::SHARED_DIFFUSER;
-  233: }
-  234: 
-  235: inline uint8_t encodeChorusOutputCC(uint8_t mode) {
-  236:   return (mode == static_cast<uint8_t>(ChorusOutputMode::DIRECT_MIXDOWN)) ? 127 : 0;
-  237: }
+   38: enum class PadSourceTap : uint8_t {
+   39:   WHAMMY_W1    = 0,  // Default: Filters w1Buf (Primary Pitch voice)
+   40:   CLEAN_DRY    = 1,  // Filters latency-aligned dryBuf
+   41:   HARMONY_W2   = 2,  // Filters w2Buf (Harmony voice)
+   42:   FREEZE_DRONE = 3   // Filters fzOutBuf (Freeze / Drone loop)
+   43: };
+   44: 
+   45: enum class PadEnvScope : uint8_t {
+   46:   GLOBAL_INBUF    = 0,  // Default: Gates inBuf pre-Freeze
+   47:   PAD_BRANCH_ONLY = 1   // Gates Pad branch only without dulling dry/whammy attack
+   48: };
+   49: 
+   50: enum class VibratoTarget : uint8_t {
+   51:   WHAMMY_ONLY        = 0,  // Default: Modulates primary Whammy voice (spd1)
+   52:   GLOBAL_PITCH_BUS   = 1,  // Modulates WH + HR + CH + FB
+   53:   HARMONY_ONLY       = 2,  // Modulates Harmony voice (spd2)
+   54:   WHAMMY_AND_HARMONY = 3,  // Modulates WH + HR (leaves CH & FB unmodulated)
+   55:   CHORUS_ONLY        = 4   // Modulates Chorus tap (spd3) only
+   56: };
+   57: 
+   58: enum class ChorusOutputMode : uint8_t {
+   59:   SHARED_DIFFUSER = 0,  // Default: Shares 1024-smp all-pass diffuser with Pad
+   60:   DIRECT_MIXDOWN  = 1   // Routes w3Buf directly to mixdown, bypassing shared diffuser
+   61: };
+   62: 
+   63: enum class FeedbackSourceTap : uint8_t {
+   64:   PITCH_HUB    = 0,  // Default: Pitch Hub taps w4/w5 (auto-uses serial Freeze when active)
+   65:   CLEAN_DRY    = 1,  // Unshifted latency-aligned clean dry guitar
+   66:   FREEZE_DRONE = 2   // Sustained Freeze / Drone loop (fzOutBuf)
+   67: };
+   68: 
+   69: // 7-bit bitfield stored in FxRoutingState::routingFlags and transmitted via CC 31
+   70: namespace RoutingFlags {
+   71:   static constexpr uint8_t FB_SOURCE_MASK          = 0x03u; // bits 0..1: FeedbackSourceTap (0..2)
+   72:   static constexpr uint8_t WH_LOCK_BENDER          = 0x04u; // bit 2: Lock w1Buf at root/Capo (pedal bends HR)
+   73:   static constexpr uint8_t HR_DECOUPLE_BEND        = 0x08u; // bit 3: Harmony ignores Whammy expression bends
+   74:   static constexpr uint8_t CH_DECOUPLE_BEND        = 0x10u; // bit 4: Chorus ignores Whammy expression bends
+   75:   static constexpr uint8_t FB_DECOUPLE_BEND        = 0x20u; // bit 5: Feedback ignores Whammy expression bends
+   76:   static constexpr uint8_t CP_PRIMARY_HARMONY_ONLY = 0x40u; // bit 6: Capo shifts WH+HR only (CH+FB untransposed)
+   77:   static constexpr uint8_t VALID_7BIT_MASK         = 0x7Fu;
+   78: }
+   79: 
+   80: // BLE-MIDI & USB-MIDI CC numbers reserved for Modular FX Routing
+   81: namespace RoutingMidiCC {
+   82:   static constexpr uint8_t SWELL_POS   = 20;
+   83:   static constexpr uint8_t FREEZE_MODE = 21;
+   84:   static constexpr uint8_t SYNTH_POS   = 22;
+   85:   static constexpr uint8_t PAD_ROUTE   = 23;
+   86:   static constexpr uint8_t VIB_TARGET  = 29;
+   87:   static constexpr uint8_t CHORUS_OUT  = 30;
+   88:   static constexpr uint8_t HUB_FLAGS   = 31;
+   89: }
+   90: 
+   91: // Fixed 8-byte POD struct embedded inside DSPCoreState
+   92: struct FxRoutingState {
+   93:   uint8_t swellPos;      // SwellPosition (0..3)
+   94:   uint8_t freezeMode;    // FreezeRouteMode (0..3)
+   95:   uint8_t synthPos;      // SynthPosition (0..3)
+   96:   uint8_t padSource;     // PadSourceTap (0..3)
+   97:   uint8_t padEnvScope;   // PadEnvScope (0..1)
+   98:   uint8_t vibTarget;     // VibratoTarget (0..4)
+   99:   uint8_t chorusOut;     // ChorusOutputMode (0..1)
+  100:   uint8_t routingFlags;  // RoutingFlags 7-bit mask (CC 31)
+  101: };
+  102: 
+  103: static_assert(sizeof(FxRoutingState) == 8,
+  104:               "FxRoutingState must remain 8 bytes to preserve DSPCoreState alignment");
+  105: static_assert(std::is_trivially_copyable<FxRoutingState>::value,
+  106:               "FxRoutingState must be trivially copyable for double-buffered DSPCoreState");
+  107: 
+  108: inline FxRoutingState makeDefaultFxRouting() {
+  109:   FxRoutingState r = {0, 0, 0, 0, 0, 0, 0, 0};
+  110:   return r;
+  111: }
+  112: 
+  113: inline uint8_t sanitizeRoutingFlags(uint8_t flags) {
+  114:   uint8_t clean = static_cast<uint8_t>(flags & RoutingFlags::VALID_7BIT_MASK);
+  115:   if ((clean & RoutingFlags::FB_SOURCE_MASK) >
+  116:       static_cast<uint8_t>(FeedbackSourceTap::FREEZE_DRONE)) {
+  117:     clean = static_cast<uint8_t>(clean & ~RoutingFlags::FB_SOURCE_MASK);
+  ... (331 middle lines omitted in --sliced mode) ...
+  449:       const bool lck = (r.routingFlags & RoutingFlags::WH_LOCK_BENDER) != 0;
+  450:       snprintf(outBuf, 8, "%s", lck ? "LCK" : "BND");
+  451:       break;
+  452:     }
+  453:     case 8: {
+  454:       const bool fix = (r.routingFlags & RoutingFlags::HR_DECOUPLE_BEND) != 0;
+  455:       snprintf(outBuf, 8, "%s", fix ? "FIX" : "BND");
+  456:       break;
+  457:     }
+  458:     case 9:
+  459:     default: {
+  460:       const bool sub = (r.routingFlags & RoutingFlags::CP_PRIMARY_HARMONY_ONLY) != 0;
+  461:       snprintf(outBuf, 8, "%s", sub ? "W+H" : "ALL");
+  462:       break;
+  463:     }
+  464:   }
+  465: }
+  466: 
+  467: inline float chainSlotNormValue(int slot, const FxRoutingState& raw) {
+  468:   FxRoutingState r = raw;
+  469:   sanitizeFxRouting(r);
+  470:   const int s = (slot % 10 + 10) % 10;
+  471:   switch (s) {
+  472:     case 0:
+  473:       return static_cast<float>(r.swellPos) / 3.0f;
+  474:     case 1:
+  475:       return static_cast<float>(r.synthPos) / 3.0f;
+  476:     case 2: {
+  477:       // Pot order: PSY(0.0), SER(0.33), DRN(0.67), PHD(1.0)
+  478:       static constexpr float kFzNorm[4] = {1.0f / 3.0f, 0.0f, 2.0f / 3.0f, 1.0f};
+  479:       return kFzNorm[r.freezeMode];
+  480:     }
+  481:     case 3:
+  482:       return static_cast<float>((r.padEnvScope << 2) | r.padSource) / 7.0f;
+  483:     case 4: {
+  484:       const uint8_t tap = static_cast<uint8_t>(getFeedbackSourceTap(r.routingFlags));
+  485:       const uint8_t fix = (r.routingFlags & RoutingFlags::FB_DECOUPLE_BEND) ? 3u : 0u;
+  486:       return static_cast<float>(fix + tap) / 5.0f;
+  487:     }
+  488:     case 5:
+  489:       return static_cast<float>(r.vibTarget) / 4.0f;
+  490:     case 6: {
+  491:       const uint8_t dir = (r.chorusOut == 1u) ? 1u : 0u;
+  492:       const uint8_t fix = (r.routingFlags & RoutingFlags::CH_DECOUPLE_BEND) ? 2u : 0u;
+  493:       return static_cast<float>(fix + dir) / 3.0f;
+  494:     }
+  495:     case 7:
+  496:       return (r.routingFlags & RoutingFlags::WH_LOCK_BENDER) ? 1.0f : 0.0f;
+  497:     case 8:
+  498:       return (r.routingFlags & RoutingFlags::HR_DECOUPLE_BEND) ? 1.0f : 0.0f;
+  499:     case 9:
+  500:     default:
+  501:       return (r.routingFlags & RoutingFlags::CP_PRIMARY_HARMONY_ONLY) ? 1.0f : 0.0f;
+  502:   }
+  503: }
+  504: 
+  505: inline bool isChainSlotModified(int slot, const FxRoutingState& liveRaw, const FxRoutingState& draftRaw) {
+  506:   char liveStr[8] = {};
+  507:   char draftStr[8] = {};
+  508:   formatChainSlotValue(slot, liveRaw, liveStr);
+  509:   formatChainSlotValue(slot, draftRaw, draftStr);
+  510:   return strcmp(liveStr, draftStr) != 0;
+  511: }
 ```
 

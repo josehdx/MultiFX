@@ -188,7 +188,14 @@ public:
                 inBuf[i] = inSample * localSwell;
                 if (swellGainBuf) swellGainBuf[i] = 1.0f;
             } else if (swellPos == static_cast<uint8_t>(SwellPosition::POST_FREEZE) ||
-                       swellPos == static_cast<uint8_t>(SwellPosition::PITCH_VOICES)) {
+                       swellPos == static_cast<uint8_t>(SwellPosition::PITCH_VOICES) ||
+                       swellPos == static_cast<uint8_t>(SwellPosition::SECONDARY_VOICES) ||
+                       swellPos == static_cast<uint8_t>(SwellPosition::ALL_WET_BUSES) ||
+                       swellPos == static_cast<uint8_t>(SwellPosition::AMBIENT_DUCK) ||
+                       swellPos == static_cast<uint8_t>(SwellPosition::SECONDARY_DUCK) ||
+                       swellPos == static_cast<uint8_t>(SwellPosition::ALL_WET_DUCK) ||
+                       swellPos == static_cast<uint8_t>(SwellPosition::AMBIENT_ONLY) ||
+                       swellPos == static_cast<uint8_t>(SwellPosition::DRY_WET_XFADE)) {
                 masterGainBuf[i] = localSmVol;
                 inBuf[i] = inSample;
                 if (swellGainBuf) swellGainBuf[i] = localSwell;
@@ -211,13 +218,15 @@ public:
     static void __attribute__((optimize("Ofast"))) mixdownAndOutput(
         int framesRead, bool activeGroup, float localFrzRamp, float localFbRamp,
         float g_whammy, float g_dry, float g_base, float g_w2, float g_w3,
-        float g_pad, float g_frz, float g_fb, float* padFilterBuf, float* dryBuf, 
-        float* w1Buf, float* w2Buf, float* w3Buf, float* fzOutBuf, float* fbOutBuf, 
+        float g_pad, float g_frz, float g_fb, float* padFilterBuf, float* dryBuf,
+        float* w1Buf, float* w2Buf, float* w3Buf, float* fzOutBuf, float* fbOutBuf,
         float* sMixBuf, float* masterGainBuf, float* inBuf, int32_t* i2s_out_block,
-        float& peakInputVal, float& peakOutputVal) 
+        float& peakInputVal, float& peakOutputVal,
+        const float* extraBusBuf = nullptr, float g_extra = 0.0f,
+        bool applyMasterAndPack = true, const float* preLimGainBuf = nullptr)
     {
         float localPeakIn = peakInputVal, localPeakOut = peakOutputVal;
-        
+
         #pragma GCC ivdep
         #pragma GCC unroll 4
         for(int i = 0; i < framesRead; i++) {
@@ -231,24 +240,39 @@ public:
                 sMix = __builtin_fmaf(padFilterBuf[i], g_pad, sMix);
                 sMix = __builtin_fmaf(fzOutBuf[i], g_frz, sMix);
                 sMix = __builtin_fmaf(fbOutBuf[i], g_fb, sMix);
-                
-                sMix = MixdownHeadroom::softLimitSample(sMix);
+                if (extraBusBuf && g_extra != 0.0f) {
+                    sMix = __builtin_fmaf(extraBusBuf[i], g_extra, sMix);
+                }
+                if (preLimGainBuf) {
+                    sMix *= preLimGainBuf[i];
+                }
+                if (applyMasterAndPack) {
+                    sMix = MixdownHeadroom::softLimitSample(sMix);
+                }
             }
-            
+
+            float abs_in = fabsf(inBuf[i]);
+            if(__builtin_expect(abs_in > localPeakIn, 0)) localPeakIn = abs_in;
+
+            if (!applyMasterAndPack) {
+                if (__builtin_expect(isNonFinite(sMix), 0)) sMix = 0.0f;
+                sMixBuf[i] = sMix;
+                continue;
+            }
+
             sMix *= masterGainBuf[i];
             if (__builtin_expect(isNonFinite(sMix), 0)) sMix = 0.0f;
             sMixBuf[i] = sMix;
-            
-            float abs_in = fabsf(inBuf[i]), abs_out = fabsf(sMix);
-            if(__builtin_expect(abs_in > localPeakIn, 0)) localPeakIn = abs_in;
+
+            float abs_out = fabsf(sMix);
             if(__builtin_expect(abs_out > localPeakOut, 0)) localPeakOut = abs_out;
-            
+
             int32_t finalOut = MixdownHeadroom::quantizeI2s24In32(sMix);
-            i2s_out_block[i * 2]     = finalOut; 
+            i2s_out_block[i * 2]     = finalOut;
             i2s_out_block[i * 2 + 1] = finalOut;
         }
-        
-        peakInputVal = localPeakIn; 
+
+        peakInputVal = localPeakIn;
         peakOutputVal = localPeakOut;
     }
 };

@@ -6,6 +6,7 @@
 #include <Arduino.h>
 #include <math.h>
 #include "RoutingConfig.h"
+#include "ChainEditorUI.h"
 
 extern char lastMidiDebug[64];
 extern char bleEventDebug[64];
@@ -46,6 +47,7 @@ struct DisplayData {
     uint8_t chainEditSlot;
     FxRoutingState routing;
     FxRoutingState draftRouting;
+    ChainEditorSession chainSession;
     bool showBleWarning;
     bool showSavingScreen;
     bool showKnobModeScreen;
@@ -87,7 +89,6 @@ private:
     bool lastVolumeMode = false;
     int lastMonoPolyAlgo = -1;
     bool lastChainEditMode = false;
-    int lastChainEditPage = -1;
     
     int bootLogY = 8;
 
@@ -117,6 +118,22 @@ private:
         {"DPTH", "RATE", "WAVE", "SENS", "MIX"}
     };
 
+    static uint16_t fxAccentColor565(int mode) {
+        static constexpr uint16_t kAccents[10] = {
+            0x06FF, // 0 WH: Cyan-Blue
+            0x263B, // 1 FZ: Ice Cyan
+            0xFB88, // 2 FB: Coral Orange
+            0xBA59, // 3 HR: Orchid Purple
+            0xFDB6, // 4 CP: Warm Amber
+            0xEA0F, // 5 SY: Magenta-Pink
+            0x7C39, // 6 PD: Soft Indigo
+            0x453F, // 7 CH: Sky Blue
+            0x65CD, // 8 SW: Emerald Green
+            0x9E6C  // 9 VB: Lime Green
+        };
+        return (mode >= 0 && mode < 10) ? kAccents[mode] : TFT_CYAN;
+    }
+
     void drawKnobStatic(TFT_eSprite& s, int cx, int cy, int r, const char* label) {
         s.drawCircle(cx, cy, r, TFT_DARKGREY);
         if (label) {
@@ -124,15 +141,6 @@ private:
             s.setTextColor(TFT_WHITE, TFT_BLACK);
             s.drawString(label, cx, cy - r - 9, 1);
         }
-    }
-
-    void drawKnobNeedleOnly(TFT_eSprite& s, int cx, int cy, int r, float normVal, uint16_t color, bool withTip) {
-        float angleDeg = -135.0f + (normVal * 270.0f);
-        float rad = (angleDeg - 90.0f) * 0.0174532925f;
-        int px = cx + (int)(cosf(rad) * (r - 3));
-        int py = cy + (int)(sinf(rad) * (r - 3));
-        s.drawLine(cx, cy, px, py, color);
-        if (withTip) s.fillCircle(px, py, 2, color);
     }
 
     void drawKnobDynamic(TFT_eSprite& s, int cx, int cy, int r, float normVal, bool isBipolar, const char* valStr, uint16_t textColor = TFT_WHITE, uint16_t needleOverride = 0) {
@@ -152,12 +160,415 @@ private:
         }
     }
 
+    void drawBlueprintNodePill(const BlueprintNodeBox& b) {
+        uint16_t fillCol = 0x1106;
+        uint16_t borderCol = TFT_CYAN;
+        uint16_t textCol = TFT_WHITE;
+
+        if (b.isGhost) {
+            fillCol = 0x0841;
+            borderCol = TFT_CYAN;
+            textCol = TFT_CYAN;
+            spr.fillRect(b.x, b.y, b.w, b.h, fillCol);
+            for (int dx = 0; dx < b.w; dx += 3) {
+                int seg = ((dx + 2) <= b.w) ? 2 : 1;
+                spr.drawFastHLine(b.x + dx, b.y, seg, borderCol);
+                spr.drawFastHLine(b.x + dx, b.y + b.h - 1, seg, borderCol);
+            }
+            for (int dy = 0; dy < b.h; dy += 3) {
+                int seg = ((dy + 2) <= b.h) ? 2 : 1;
+                spr.drawFastVLine(b.x, b.y + dy, seg, borderCol);
+                spr.drawFastVLine(b.x + b.w - 1, b.y + dy, seg, borderCol);
+            }
+            spr.setTextDatum(MC_DATUM);
+            spr.setTextColor(textCol, fillCol);
+            spr.drawString(b.label, b.x + (b.w / 2), b.y + (b.h / 2), 1);
+            return;
+        }
+
+        if (b.modeIndex < 0) {
+            fillCol = 0x10E5;
+            if (strcmp(b.label, "IN") == 0) {
+                borderCol = 0x4EE9;
+                textCol = 0x4EE9;
+            } else if (strcmp(b.label, "VL") == 0 || strcmp(b.label, "VOL") == 0) {
+                borderCol = 0xFDB6;
+                textCol = 0xFDB6;
+            } else {
+                borderCol = TFT_CYAN;
+                textCol = TFT_CYAN;
+            }
+        } else if (b.isFocused) {
+            fillCol = b.isModified ? TFT_ORANGE : TFT_CYAN;
+            borderCol = TFT_WHITE;
+            textCol = TFT_BLACK;
+            if (b.x > 0 && b.y > 0) {
+                spr.drawRoundRect(b.x - 1, b.y - 1, b.w + 2, b.h + 2, 2, TFT_WHITE);
+            }
+        } else if (b.isModified) {
+            fillCol = 0x3921;
+            borderCol = TFT_ORANGE;
+            textCol = 0xFDB6;
+        } else {
+            fillCol = 0x1106;
+            borderCol = fxAccentColor565(b.modeIndex);
+            textCol = TFT_WHITE;
+        }
+
+        spr.fillRoundRect(b.x, b.y, b.w, b.h, 2, fillCol);
+        if (!b.isFocused) {
+            spr.drawRoundRect(b.x, b.y, b.w, b.h, 2, borderCol);
+        }
+        spr.setTextDatum(MC_DATUM);
+        spr.setTextColor(textCol, fillCol);
+        spr.drawString(b.label, b.x + (b.w / 2), b.y + (b.h / 2), 1);
+    }
+
+    void renderModalOverlays(const DisplayData& d) {
+        if (d.showSavingScreen) {
+            spr.fillRect(60, 45, 200, 60, TFT_BLUE);
+            spr.drawRect(60, 45, 200, 60, TFT_WHITE);
+            spr.setTextColor(TFT_WHITE, TFT_BLUE);
+            spr.setTextDatum(MC_DATUM);
+            spr.drawString("ENABLING BLE", 160, 65, 2);
+            spr.drawString("Rebooting...", 160, 85, 2);
+        } else if (d.showKnobModeScreen) {
+            spr.fillRect(60, 45, 200, 60, TFT_DARKGREEN);
+            spr.drawRect(60, 45, 200, 60, TFT_WHITE);
+            spr.setTextColor(TFT_WHITE, TFT_DARKGREEN);
+            spr.setTextDatum(MC_DATUM);
+            spr.drawString("KNOB MODE", 160, 65, 2);
+            spr.drawString("Rebooting...", 160, 85, 2);
+        } else if (d.showBleWarning) {
+            spr.fillRect(60, 45, 200, 60, DISP_COLOR_OFF);
+            spr.drawRect(60, 45, 200, 60, TFT_WHITE);
+            spr.setTextColor(TFT_WHITE, DISP_COLOR_OFF);
+            spr.setTextDatum(MC_DATUM);
+            spr.drawString("HOLD TO ENABLE BLE", 160, 65, 2);
+            spr.drawString("Reboot Required", 160, 85, 2);
+        }
+    }
+
+    void renderChainEditBlueprint(const DisplayData& d) {
+        const ChainEditorSession& sess = d.chainSession;
+        ChainBlueprintLayout layout;
+        ChainBlueprintBuilder::buildChainBlueprintLayout(sess, layout);
+
+        // 0. Clear full 320x170 canvas (PB1-4, PAR1-5 dials, VU meters & telemetry dynamically hidden)
+        spr.fillSprite(0x0862);
+
+        // 1. Top Header Bar (y = 0..17)
+        spr.fillRect(0, 0, 320, 18, 0x08C4);
+        spr.drawFastHLine(0, 18, 320, 0x29A9);
+
+        char batShort[16];
+        if (d.isCharging) {
+            snprintf(batShort, sizeof(batShort), "CHG");
+            spr.setTextColor(TFT_YELLOW, 0x08C4);
+        } else {
+            snprintf(batShort, sizeof(batShort), "%d%%", d.batPercent);
+            spr.setTextColor(0x4EE9, 0x08C4);
+        }
+        spr.setTextDatum(TL_DATUM);
+        spr.drawString(batShort, 4, 1, 2);
+
+        char hdrBuf[40];
+        const uint8_t dirtyCnt = sess.stagedChangeCount();
+        if (sess.isDirty()) {
+            snprintf(hdrBuf, sizeof(hdrBuf), "CHAIN EDIT* (%u)", static_cast<unsigned>(dirtyCnt));
+            spr.setTextColor(TFT_ORANGE, 0x08C4);
+        } else {
+            snprintf(hdrBuf, sizeof(hdrBuf), "CHAIN EDIT");
+            spr.setTextColor(TFT_CYAN, 0x08C4);
+        }
+        spr.setTextDatum(TC_DATUM);
+        spr.drawString(hdrBuf, 154, 1, 2);
+
+        const uint16_t exitCol = sess.exitToBle ? 0xFDB6 : TFT_CYAN;
+        spr.fillRoundRect(274, 3, 42, 12, 2, 0x1127);
+        spr.drawRoundRect(274, 3, 42, 12, 2, exitCol);
+        spr.setTextDatum(MC_DATUM);
+        spr.setTextColor(exitCol, 0x1127);
+        spr.drawString(sess.exitToBle ? "->BLE" : "->PAR", 295, 9, 1);
+
+        // 2. Blueprint Grid & Signal Wires (y = 19..92)
+        for (int gx = 16; gx < 320; gx += 16) {
+            spr.drawFastVLine(gx, 19, 73, 0x10C5);
+        }
+        for (int gy = 24; gy < 92; gy += 16) {
+            spr.drawFastHLine(0, gy, 320, 0x10C5);
+        }
+
+        // Anchored Pitch Hub container (x = 91..227, y = 20..75)
+        spr.fillRoundRect(layout.hubX, layout.hubY, layout.hubW, layout.hubH, 3, 0x08C5);
+        spr.drawRoundRect(layout.hubX, layout.hubY, layout.hubW, layout.hubH, 3, 0x0578);
+        spr.drawFastVLine(layout.hubX + 23, layout.hubY + 2, layout.hubH - 4, 0x1989);
+
+        // Main Pre-Hub & Post-Hub audio spine wires (y = 39)
+        spr.drawFastHLine(18, 39, layout.hubX - 18, 0x35FF);
+        spr.drawFastHLine(layout.hubX + layout.hubW, 39, 298 - (layout.hubX + layout.hubW), 0x35FF);
+
+        bool hasHubSwell = false;
+        bool laneHasNodes[4] = {true, false, false, false};
+        for (uint8_t i = 0; i < layout.nodeCount; ++i) {
+            const BlueprintZone z = layout.nodes[i].zone;
+            if (z == BlueprintZone::HUB_SWELL) hasHubSwell = true;
+            else if (z == BlueprintZone::HUB_LANE_W1) laneHasNodes[0] = true;
+            else if (z == BlueprintZone::HUB_LANE_W2) laneHasNodes[1] = true;
+            else if (z == BlueprintZone::HUB_LANE_W3) laneHasNodes[2] = true;
+            else if (z == BlueprintZone::HUB_LANE_FB) laneHasNodes[3] = true;
+        }
+
+        const int16_t lanesWireX0 = hasHubSwell ? 134 : 115;
+        const int16_t hubRightRailX = layout.hubX + layout.hubW - 3;
+        static constexpr uint16_t kLaneCols[4] = {0x2DBF, 0xBA59, 0x453F, 0xFB88};
+        static constexpr uint8_t kLaneVibBit[4] = {
+            VoiceMaskBits::WH, VoiceMaskBits::HR, VoiceMaskBits::CH, VoiceMaskBits::FB
+        };
+        const bool vibOn = sess.isEffectVisibleInDraft(9);
+        const uint8_t vibMask = sanitizeVibratoMask(sess.draftRouting.vibMask);
+
+        int16_t firstLaneY = layout.laneY[0];
+        int16_t lastLaneY = layout.laneY[0];
+        for (int ln = 0; ln < 4; ++ln) {
+            if (!laneHasNodes[ln]) continue;
+            lastLaneY = layout.laneY[ln];
+            spr.drawFastHLine(lanesWireX0, layout.laneY[ln], hubRightRailX - lanesWireX0, kLaneCols[ln]);
+            if (vibOn && (vibMask & kLaneVibBit[ln]) != 0) {
+                spr.fillCircle(lanesWireX0 + 2, layout.laneY[ln], 2, 0x9E6C);
+            }
+        }
+        if (lastLaneY > firstLaneY) {
+            spr.drawFastVLine(hubRightRailX, firstLaneY, lastLaneY - firstLaneY + 1, 0x0578);
+        }
+
+        // Lower Parallel / Drone / Dry bypass rail (y = 83)
+        const float dryLvl = sess.draftMonoPoly ? (1.0f - d.paramVals[4]) : d.paramVals[0];
+        const bool dryAudible = (d.activeMode == 0) ? (dryLvl > 0.02f) : true;
+        if (layout.hasLowerLane || dryAudible) {
+            const uint16_t lowCol = layout.hasLowerLane ? 0x263B : 0x2589;
+            const int16_t lx0 = layout.hubX - 4;
+            const int16_t lx1 = layout.hubX + layout.hubW + 3;
+            spr.drawFastVLine(lx0, 39, layout.lowerLaneY - 39 + 1, lowCol);
+            spr.drawFastHLine(lx0, layout.lowerLaneY, lx1 - lx0 + 1, lowCol);
+            spr.drawFastVLine(lx1, 39, layout.lowerLaneY - 39 + 1, lowCol);
+
+            if (!layout.hasLowerLane && dryAudible) {
+                spr.fillRoundRect(146, 79, 26, 9, 2, 0x0902);
+                spr.drawRoundRect(146, 79, 26, 9, 2, 0x2589);
+                spr.setTextDatum(MC_DATUM);
+                spr.setTextColor(0x4EE9, 0x0902);
+                spr.drawString("DRY", 159, 83, 1);
+            }
+        }
+
+        for (uint8_t i = 0; i < layout.nodeCount; ++i) {
+            drawBlueprintNodePill(layout.nodes[i]);
+        }
+
+        // 3. +ADD FX Bypassed Tray Bar (y = 93..107)
+        spr.fillRect(0, 93, 320, 15, 0x0884);
+        spr.drawFastHLine(0, 93, 320, 0x2168);
+        spr.setTextDatum(ML_DATUM);
+        spr.setTextColor(0x94B2, 0x0884);
+        spr.drawString("+ADD:", 3, 100, 1);
+
+        if (layout.trayCount == 0u) {
+            spr.setTextColor(0x4EE9, 0x0884);
+            spr.drawString("ALL 10 FX ACTIVE IN SIGNAL CHAIN", 38, 100, 1);
+        } else {
+            for (uint8_t i = 0; i < layout.trayCount; ++i) {
+                const BlueprintNodeBox& tb = layout.trayNodes[i];
+                char plusLbl[6];
+                snprintf(plusLbl, sizeof(plusLbl), "+%s", tb.label);
+                if (tb.isFocused) {
+                    const uint16_t fc = tb.isModified ? TFT_ORANGE : TFT_CYAN;
+                    spr.drawRoundRect(tb.x - 1, tb.y - 1, tb.w + 2, tb.h + 2, 2, TFT_WHITE);
+                    spr.fillRoundRect(tb.x, tb.y, tb.w, tb.h, 2, fc);
+                    spr.setTextDatum(MC_DATUM);
+                    spr.setTextColor(TFT_BLACK, fc);
+                    spr.drawString(plusLbl, tb.x + (tb.w / 2), tb.y + (tb.h / 2), 1);
+                } else {
+                    const uint16_t ec = fxAccentColor565(tb.modeIndex);
+                    spr.fillRoundRect(tb.x, tb.y, tb.w, tb.h, 2, 0x10C4);
+                    spr.drawRoundRect(tb.x, tb.y, tb.w, tb.h, 2, ec);
+                    spr.setTextDatum(MC_DATUM);
+                    spr.setTextColor(0xBDF7, 0x10C4);
+                    spr.drawString(plusLbl, tb.x + (tb.w / 2), tb.y + (tb.h / 2), 1);
+                }
+            }
+        }
+
+        // 4. Single-Effect Inspector & Sub-Tab Carousel (y = 108..154)
+        spr.fillRect(0, 108, 320, 47, 0x10C5);
+        spr.drawFastHLine(0, 108, 320, 0x2A0C);
+
+        const uint8_t curMode = sess.cursorMode % 10;
+        const char* curBadge = (curMode == 0 && sess.draftMonoPoly) ? "MW" : FX_NAMES[curMode];
+        const char* curFullName = (curMode == 0 && sess.draftMonoPoly) ? "MONO WH" : MODE_NAMES[curMode];
+        const uint16_t curAcc = fxAccentColor565(curMode);
+        const bool curEnabled = sess.isEffectVisibleInDraft(curMode);
+
+        spr.fillRoundRect(4, 110, 18, 11, 2, curAcc);
+        spr.setTextDatum(MC_DATUM);
+        spr.setTextColor(TFT_BLACK, curAcc);
+        spr.drawString(curBadge, 13, 115, 1);
+
+        spr.setTextDatum(ML_DATUM);
+        spr.setTextColor(TFT_WHITE, 0x10C5);
+        spr.drawString(curFullName, 25, 115, 1);
+        spr.fillCircle(85, 115, 2, curEnabled ? 0x4EE9 : 0x6B6D);
+
+        ChainSubTabKind tabs[kMaxChainSubTabs] = {};
+        const uint8_t nTabs = sess.getVisibleSubTabsForMode(curMode, tabs);
+        const uint8_t safeSubTabIdx = (sess.subTabIdx < nTabs) ? sess.subTabIdx : 0u;
+        int tabGap = (nTabs > 6u) ? 2 : 3;
+        int tabW = (222 - (static_cast<int>(nTabs) - 1) * tabGap) / static_cast<int>(nTabs);
+        if (tabW > 38) tabW = 38;
+        const int tabsTotalW = static_cast<int>(nTabs) * tabW + (static_cast<int>(nTabs) - 1) * tabGap;
+        const int tabsStartX = 316 - tabsTotalW;
+
+        for (uint8_t ti = 0; ti < nTabs; ++ti) {
+            const int tx = tabsStartX + static_cast<int>(ti) * (tabW + tabGap);
+            const bool isAct = (ti == safeSubTabIdx);
+            const bool tMod = sess.isSubTabModified(tabs[ti]);
+            const uint16_t tFill = isAct ? (tMod ? TFT_ORANGE : TFT_CYAN) : 0x1947;
+            const uint16_t tBorder = isAct ? tFill : (tMod ? TFT_ORANGE : 0x2A2C);
+            const uint16_t tText = isAct ? TFT_BLACK : (tMod ? 0xFDB6 : 0xCE59);
+
+            spr.fillRoundRect(tx, 110, tabW, 11, 2, tFill);
+            if (!isAct) spr.drawRoundRect(tx, 110, tabW, 11, 2, tBorder);
+
+            char tStr[8];
+            snprintf(tStr, sizeof(tStr), "%s%s",
+                     ChainEditorSession::subTabShortLabel(tabs[ti]),
+                     (!isAct && tMod) ? "*" : "");
+            spr.setTextDatum(MC_DATUM);
+            spr.setTextColor(tText, tFill);
+            spr.drawString(tStr, tx + (tabW / 2), 115, 1);
+        }
+
+        const ChainSubTabKind activeKind = sess.activeSubTabKind();
+        const uint8_t rawTotal = sess.subTabZoneCount(activeKind);
+        uint8_t visZones[kMaxSubTabZones] = {};
+        const uint8_t visCount = sess.buildVisibleZones(activeKind, visZones);
+        const uint8_t draftZone = sess.getZoneIndexForState(activeKind, sess.draftRouting, sess.draftFxEnabled, sess.draftMonoPoly);
+        const uint8_t liveZone = sess.getZoneIndexForState(activeKind, sess.liveRouting, sess.liveFxEnabled, sess.liveMonoPoly);
+        const bool activeMod = sess.isSubTabModified(activeKind);
+        const bool draftAvail = sess.isRawZoneAvailableInDraft(activeKind, draftZone);
+
+        uint8_t draftVisPos = 0;
+        for (uint8_t vi = 0; vi < visCount; ++vi) {
+            if (visZones[vi] == draftZone) { draftVisPos = vi; break; }
+        }
+
+        if (draftVisPos > 0u) {
+            char prevStr[20];
+            snprintf(prevStr, sizeof(prevStr), "< %.10s",
+                     sess.formatContextZoneLabel(activeKind, visZones[draftVisPos - 1u]));
+            spr.setTextDatum(ML_DATUM);
+            spr.setTextColor(0x73AE, 0x10C5);
+            spr.drawString(prevStr, 4, 132, 1);
+        }
+        if (static_cast<uint8_t>(draftVisPos + 1u) < visCount) {
+            char nextStr[20];
+            snprintf(nextStr, sizeof(nextStr), "%.10s >",
+                     sess.formatContextZoneLabel(activeKind, visZones[draftVisPos + 1u]));
+            spr.setTextDatum(MR_DATUM);
+            spr.setTextColor(0x73AE, 0x10C5);
+            spr.drawString(nextStr, 316, 132, 1);
+        }
+
+        const uint16_t valBorder = !draftAvail ? TFT_YELLOW : (activeMod ? TFT_ORANGE : TFT_CYAN);
+        const uint16_t valFill = activeMod ? 0x28E1 : 0x0927;
+        spr.fillRoundRect(84, 123, 152, 17, 3, valFill);
+        spr.drawRoundRect(84, 123, 152, 17, 3, valBorder);
+        spr.setTextDatum(MC_DATUM);
+        spr.setTextColor(!draftAvail ? TFT_YELLOW : (activeMod ? 0xFF14 : TFT_WHITE), valFill);
+        char centerLbl[24];
+        snprintf(centerLbl, sizeof(centerLbl), "%s%s",
+                 sess.formatContextZoneLabel(activeKind, draftZone),
+                 draftAvail ? "" : "!");
+        spr.drawString(centerLbl, 160, 131, 2);
+
+        const PickupStatus pk = sess.pickup.status();
+        const char* pkStr = "PAR1: TRACKING";
+        uint16_t pkCol = 0x4EE9;
+        if (pk == PickupStatus::LOCKED_TURN_LEFT) {
+            pkStr = "<< TURN PAR1 L";
+            pkCol = TFT_YELLOW;
+        } else if (pk == PickupStatus::LOCKED_TURN_RIGHT) {
+            pkStr = "TURN PAR1 R >>";
+            pkCol = TFT_YELLOW;
+        }
+        spr.setTextDatum(ML_DATUM);
+        spr.setTextColor(pkCol, 0x10C5);
+        spr.drawString(pkStr, 4, 148, 1);
+
+        static constexpr int kTrackX = 94;
+        static constexpr int kTrackW = 132;
+        spr.fillRect(kTrackX, 146, kTrackW, 4, 0x1947);
+        spr.drawRect(kTrackX, 146, kTrackW, 4, 0x326E);
+
+        const int liveX = kTrackX + constrain(static_cast<int>(lroundf(sess.activeTabLiveNorm() * static_cast<float>(kTrackW - 1))), 0, kTrackW - 1);
+        const int draftX = kTrackX + constrain(static_cast<int>(lroundf(sess.activeTabDraftNorm() * static_cast<float>(kTrackW - 1))), 0, kTrackW - 1);
+
+        spr.drawFastVLine(liveX, 144, 8, TFT_CYAN);
+        if (liveX + 1 < kTrackX + kTrackW) spr.drawFastVLine(liveX + 1, 144, 8, TFT_CYAN);
+
+        spr.fillRect(draftX - 2, 145, 5, 6, valBorder);
+        spr.drawRect(draftX - 2, 145, 5, 6, TFT_WHITE);
+
+        if (pk != PickupStatus::CAPTURED && sess.pickup.hasBaseline) {
+            const int potX = kTrackX + constrain(static_cast<int>(lroundf(sess.pickup.lastRawNorm * static_cast<float>(kTrackW - 1))), 0, kTrackW - 1);
+            spr.drawCircle(potX, 148, 3, TFT_YELLOW);
+        }
+
+        char rightInfo[22];
+        if (!draftAvail) {
+            snprintf(rightInfo, sizeof(rightInfo), "TARGET FX OFF");
+        } else if (activeKind == ChainSubTabKind::EXIT_TARGET) {
+            snprintf(rightInfo, sizeof(rightInfo), "%s", sess.exitToBle ? "B+K: SAVE+BLE" : "B+K: SAVE+PAR");
+        } else if (activeMod) {
+            snprintf(rightInfo, sizeof(rightInfo), "LV:%.10s",
+                     sess.formatContextZoneLabel(activeKind, liveZone));
+        } else if (visCount < rawTotal) {
+            snprintf(rightInfo, sizeof(rightInfo), "%u/%u ACTIVE",
+                     static_cast<unsigned>(visCount), static_cast<unsigned>(rawTotal));
+        } else {
+            snprintf(rightInfo, sizeof(rightInfo), "LIVE == DRAFT");
+        }
+        spr.setTextDatum(MR_DATUM);
+        spr.setTextColor(!draftAvail ? TFT_YELLOW : 0x94B2, 0x10C5);
+        spr.drawString(rightInfo, 316, 148, 1);
+
+        // 5. Bottom Control Legend Bar (y = 155..169)
+        spr.fillRect(0, 155, 320, 15, 0x0862);
+        spr.drawFastHLine(0, 155, 320, 0x2168);
+        spr.setTextDatum(MC_DATUM);
+        spr.setTextColor(0xCE59, 0x0862);
+        spr.drawString("BOOT:FX  KEY:TAB  PAR1:MOVE/SET  K-HLD:ESC  B+K:OK", 160, 163, 1);
+    }
+
     bool checkIsDirty(const DisplayData& d) {
         if (d.isChainEditMode != cache.isChainEditMode ||
             d.chainEditDirty != cache.chainEditDirty ||
             d.chainEditSlot != cache.chainEditSlot ||
             !fxRoutingEquals(d.routing, cache.routing) ||
             !fxRoutingEquals(d.draftRouting, cache.draftRouting)) return true;
+        if (d.isChainEditMode) {
+            if (d.chainSession.cursorMode != cache.chainSession.cursorMode ||
+                d.chainSession.subTabIdx != cache.chainSession.subTabIdx ||
+                d.chainSession.exitToBle != cache.chainSession.exitToBle ||
+                d.chainSession.draftMonoPoly != cache.chainSession.draftMonoPoly ||
+                d.chainSession.pickup.captured != cache.chainSession.pickup.captured ||
+                fabsf(d.chainSession.pickup.lastRawNorm - cache.chainSession.pickup.lastRawNorm) > 0.012f) {
+                return true;
+            }
+            for (int i = 0; i < 10; ++i) {
+                if (d.chainSession.draftFxEnabled[i] != cache.chainSession.draftFxEnabled[i]) return true;
+            }
+        }
         if (strcmp(lastMidiDebug, cachedMidiDebug) != 0 ||
             strcmp(bleEventDebug, cachedBleEvent) != 0 ||
             strcmp(bleScanDebug, cachedBleScan) != 0 ||
@@ -234,6 +645,7 @@ public:
         lastMonoPolyActive = false;
         lastVolumeMode = false;
         lastMonoPolyAlgo = -1;
+        lastChainEditMode = false;
         
         bootLogY = 8;
     }
@@ -268,6 +680,21 @@ public:
 
         if (!spr.getPointer() || !bgSpr.getPointer()) return;
 
+        // Full-Screen 320x170 Blueprint CHAIN EDIT Mode: dynamically hides PB1-4, PAR1-5 dials,
+        // side VU meters & yellow telemetry box, then rebuilds bgSpr cleanly upon exit.
+        if (d.isChainEditMode) {
+            lastChainEditMode = true;
+            lastRenderMode = -1;
+            renderChainEditBlueprint(d);
+            renderModalOverlays(d);
+            spr.pushSprite(0, 0);
+            return;
+        }
+        if (lastChainEditMode) {
+            lastChainEditMode = false;
+            lastRenderMode = -1;
+        }
+
         int pbCenters[4] = {53, 124, 195, 266};
         int parCenters[5] = {46, 103, 160, 217, 274};
 
@@ -277,12 +704,9 @@ public:
             monoAlgo = constrain(monoAlgo, 0, 4);
         }
 
-        const int chainPage = d.isChainEditMode ? ((d.chainEditSlot % kChainEditSlotCount) / 5) : 0;
         if (d.isMonoPolyActive != lastMonoPolyActive ||
             (d.isMonoPolyActive && monoAlgo != lastMonoPolyAlgo) ||
-            d.isVolumeMode != lastVolumeMode ||
-            d.isChainEditMode != lastChainEditMode ||
-            (d.isChainEditMode && chainPage != lastChainEditPage)) {
+            d.isVolumeMode != lastVolumeMode) {
             lastRenderMode = -1;
         }
 
@@ -309,13 +733,7 @@ public:
             drawKnobStatic(bgSpr, pbCenters[3], 48, 14, pb4Label);
             
             const char* currentNames[5];
-            
-            static const char* CHAIN_LABELS_P0[5] = {"SW", "SY", "FZ", "PD", "FB"};
-            static const char* CHAIN_LABELS_P1[5] = {"VB", "CH", "WH", "HR", "CP"};
-            if (d.isChainEditMode) {
-                const char* const* pageLabels = (chainPage == 0) ? CHAIN_LABELS_P0 : CHAIN_LABELS_P1;
-                for (int i = 0; i < 5; i++) currentNames[i] = pageLabels[i];
-            } else if (d.isMonoPolyActive && d.activeMode == 0) {
+            if (d.isMonoPolyActive && d.activeMode == 0) {
                 for (int i = 0; i < 5; i++) currentNames[i] = MONO_LABELS[monoAlgo][i];
             } else {
                 int actMode = d.activeMode % 10;
@@ -330,8 +748,6 @@ public:
             lastMonoPolyActive = d.isMonoPolyActive;
             lastMonoPolyAlgo = monoAlgo;
             lastVolumeMode = d.isVolumeMode;
-            lastChainEditMode = d.isChainEditMode;
-            lastChainEditPage = chainPage;
         }
 
         spr.pushImage(0, 0, 320, 170, (uint16_t*)bgSpr.getPointer());
@@ -350,12 +766,7 @@ public:
         spr.setTextDatum(TC_DATUM);
         char headerBuf[64];
         
-        if (d.isChainEditMode) {
-            spr.setTextColor(d.chainEditDirty ? TFT_ORANGE : TFT_CYAN, TFT_BLACK);
-            snprintf(headerBuf, sizeof(headerBuf),
-                     d.chainEditDirty ? "CHAIN EDIT* P%d/2 [B+K OK]" : "CHAIN EDIT P%d/2 [B+K OK]",
-                     chainPage + 1);
-        } else if (d.isVolumeMode) {
+        if (d.isVolumeMode) {
             spr.setTextColor(TFT_ORANGE, TFT_BLACK);
             snprintf(headerBuf, sizeof(headerBuf), "*** VOLUME MODE ***");
         } else if (d.isMonoPolyActive && d.activeMode == 0) {
@@ -368,18 +779,13 @@ public:
         spr.drawString(headerBuf, 160, 2, 2);
         
         spr.setTextDatum(TR_DATUM);
-        if (d.isKnobEditMode && d.isChainEditMode) {
-            spr.setTextColor(TFT_CYAN, TFT_BLACK);
-            spr.drawString("CHAIN", 318, 2, 2);
-        } else if (d.isKnobEditMode) {
+        if (d.isKnobEditMode) {
             spr.setTextColor(DISP_COLOR_OFF, TFT_BLACK);
             spr.drawString("KNOB MODE", 318, 2, 2);
         } else {
-            // Line 1: M-vave Foot Controller
             spr.setTextColor(d.blePedalConnected ? DISP_COLOR_ON : DISP_COLOR_OFF, TFT_BLACK);
             spr.drawString("M-vave", 318, 1, 1);
             
-            // Line 2: Independent PC and NUX indicators
             spr.setTextColor(d.bleHostConnected ? DISP_COLOR_ON : DISP_COLOR_OFF, TFT_BLACK);
             spr.drawString("PC", 294, 10, 1);
             
@@ -417,35 +823,8 @@ public:
         for (int i = 0; i < 5; i++) {
             bool isBip = false;
             float pNorm = d.paramVals[i];
-            uint16_t lblColor = TFT_WHITE;
-            uint16_t needleColor = 0;
 
-            if (d.isChainEditMode) {
-                const int slot = chainPage * 5 + i;
-                char liveCode[8] = {};
-                char draftCode[8] = {};
-                formatChainSlotValue(slot, d.routing, liveCode);
-                formatChainSlotValue(slot, d.draftRouting, draftCode);
-                const bool slotChanged = (strcmp(liveCode, draftCode) != 0);
-                pNorm = chainSlotNormValue(slot, d.draftRouting);
-                isBip = false;
-
-                if (slotChanged) {
-                    // Draw dim cyan ghost needle for LIVE DSP position + orange NOW>FIN label
-                    float liveNorm = chainSlotNormValue(slot, d.routing);
-                    drawKnobNeedleOnly(spr, parCenters[i], 110, 12, constrain(liveNorm, 0.0f, 1.0f), TFT_CYAN, false);
-                    snprintf(buf, sizeof(buf), "%s>%s", liveCode, draftCode);
-                    lblColor = TFT_ORANGE;
-                    needleColor = TFT_ORANGE;
-                } else {
-                    snprintf(buf, sizeof(buf), "%s", draftCode);
-                }
-
-                if (slot == static_cast<int>(d.chainEditSlot % kChainEditSlotCount)) {
-                    spr.drawFastHLine(parCenters[i] - 15, 131, 30, TFT_ORANGE);
-                    spr.drawFastHLine(parCenters[i] - 15, 132, 30, TFT_ORANGE);
-                }
-            } else if (d.isMonoPolyActive && d.activeMode == 0 && i == 0) {
+            if (d.isMonoPolyActive && d.activeMode == 0 && i == 0) {
                 snprintf(buf, sizeof(buf), "%s", MONO_ALGOS[monoAlgo]);
                 pNorm = monoAlgo / 4.0f;
                 isBip = false;
@@ -465,101 +844,36 @@ public:
                 pNorm = isBip ? (d.paramVals[i] / 24.0f) : d.paramVals[i];
             }
 
-            drawKnobDynamic(spr, parCenters[i], 110, 12, constrain(pNorm, isBip ? -1.0f : 0.0f, 1.0f), isBip, buf, lblColor, needleColor);
+            drawKnobDynamic(spr, parCenters[i], 110, 12, constrain(pNorm, isBip ? -1.0f : 0.0f, 1.0f), isBip, buf);
         }
 
-        if (d.isChainEditMode) {
-            // Dual-state badge strip: hollow cyan ghost = Current (Live), solid orange = Final (Target)
-            int liveOrder[10] = {};
-            int draftOrder[10] = {};
-            const int liveCo = buildLinearChainOrder(d.routing, liveOrder);
-            const int draftCo = buildLinearChainOrder(d.draftRouting, draftOrder);
-            const int focusSlot = static_cast<int>(d.chainEditSlot % kChainEditSlotCount);
-            const int focusFx = chainSlotToMode(focusSlot);
-            const bool focusModified = isChainSlotModified(focusSlot, d.routing, d.draftRouting);
+        int CHAIN_ORDER[10] = {};
+        const int co = buildLinearChainOrder(d.routing, CHAIN_ORDER);
+        int activeIndices[10];
+        int activeCount = 0;
+        for (int i = 0; i < co; i++) {
+            int fxIdx = CHAIN_ORDER[i];
+            bool isEffectActive = (fxIdx == 0)
+                ? (d.fxStates[0] || d.isMonoPolyActive)
+                : d.fxStates[fxIdx];
+            if (isEffectActive) activeIndices[activeCount++] = fxIdx;
+        }
 
-            int liveFocusPos = -1;
-            int draftFocusPos = -1;
-            for (int i = 0; i < liveCo; i++) {
-                if (liveOrder[i] == focusFx) { liveFocusPos = i; break; }
-            }
-            for (int i = 0; i < draftCo; i++) {
-                if (draftOrder[i] == focusFx) { draftFocusPos = i; break; }
-            }
-            const bool showLiveGhost = (liveFocusPos >= 0 && draftFocusPos >= 0 && liveFocusPos != draftFocusPos);
+        if (activeCount > 0) {
+            int badgeW = 26;
+            int totalW = (activeCount * badgeW) + ((activeCount - 1) * 2);
+            int startX = (320 - totalW) / 2;
 
-            struct ChainBadgeItem { int fx; bool isGhost; };
-            ChainBadgeItem items[11];
-            int itemCount = 0;
-            for (int i = 0; i < draftCo && itemCount < 11; i++) {
-                if (showLiveGhost && i == liveFocusPos && liveFocusPos < draftFocusPos) {
-                    items[itemCount++] = {focusFx, true};
-                }
-                items[itemCount++] = {draftOrder[i], false};
-                if (showLiveGhost && i == liveFocusPos && liveFocusPos > draftFocusPos && itemCount < 11) {
-                    items[itemCount++] = {focusFx, true};
-                }
-            }
+            for (int k = 0; k < activeCount; k++) {
+                int fxIdx = activeIndices[k];
+                int bx = startX + (k * (badgeW + 2));
+                uint16_t bColor = (fxIdx == 0 && d.isMonoPolyActive) ? TFT_DARKGREY : TFT_BLUE;
+                const char* bName = (fxIdx == 0 && d.isMonoPolyActive) ? "MW" : FX_NAMES[fxIdx];
 
-            if (itemCount > 0) {
-                const int gap = 2;
-                const int badgeW = (itemCount > 10) ? 23 : 25;
-                const int totalW = (itemCount * badgeW) + ((itemCount - 1) * gap);
-                const int startX = (320 - totalW) / 2;
-
-                for (int k = 0; k < itemCount; k++) {
-                    const int fxIdx = items[k].fx;
-                    const int bx = startX + (k * (badgeW + gap));
-                    const char* bName = (fxIdx == 0 && d.isMonoPolyActive) ? "MW" : FX_NAMES[fxIdx];
-
-                    if (items[k].isGhost) {
-                        spr.fillRect(bx, 75, badgeW, 14, TFT_BLACK);
-                        spr.drawRect(bx, 75, badgeW, 14, TFT_CYAN);
-                        spr.setTextColor(TFT_CYAN, TFT_BLACK);
-                    } else if (fxIdx == focusFx) {
-                        uint16_t fill = focusModified ? TFT_ORANGE : TFT_CYAN;
-                        spr.fillRect(bx, 75, badgeW, 14, fill);
-                        spr.setTextColor(TFT_BLACK, fill);
-                    } else {
-                        uint16_t fill = ((fxIdx == 0) ? (d.fxStates[0] || d.isMonoPolyActive) : d.fxStates[fxIdx])
-                            ? TFT_BLUE
-                            : 0x18E3;
-                        spr.fillRect(bx, 75, badgeW, 14, fill);
-                        spr.setTextColor(TFT_WHITE, fill);
-                    }
-                    spr.setTextDatum(TC_DATUM);
-                    spr.drawString(bName, bx + (badgeW / 2), 79, 1);
-                }
-            }
-        } else {
-            int CHAIN_ORDER[10] = {};
-            const int co = buildLinearChainOrder(d.routing, CHAIN_ORDER);
-            int activeIndices[10];
-            int activeCount = 0;
-            for (int i = 0; i < co; i++) {
-                int fxIdx = CHAIN_ORDER[i];
-                bool isEffectActive = (fxIdx == 0)
-                    ? (d.fxStates[0] || d.isMonoPolyActive)
-                    : d.fxStates[fxIdx];
-                if (isEffectActive) activeIndices[activeCount++] = fxIdx;
-            }
-
-            if (activeCount > 0) {
-                int badgeW = 26;
-                int totalW = (activeCount * badgeW) + ((activeCount - 1) * 2);
-                int startX = (320 - totalW) / 2;
-
-                for (int k = 0; k < activeCount; k++) {
-                    int fxIdx = activeIndices[k];
-                    int bx = startX + (k * (badgeW + 2));
-                    uint16_t bColor = (fxIdx == 0 && d.isMonoPolyActive) ? TFT_DARKGREY : TFT_BLUE;
-                    const char* bName = (fxIdx == 0 && d.isMonoPolyActive) ? "MW" : FX_NAMES[fxIdx];
-
-                    spr.fillRect(bx, 75, badgeW, 14, bColor);
-                    spr.setTextColor(TFT_WHITE, bColor);
-                    spr.setTextDatum(TC_DATUM);
-                    spr.drawString(bName, bx + (badgeW / 2), 79, 1);
-                }
+                spr.fillRect(bx, 75, badgeW, 14, bColor);
+                spr.setTextColor(TFT_WHITE, bColor);
+                spr.setTextDatum(TC_DATUM);
+                spr.drawString(bName, bx + (badgeW / 2), 79, 1);
             }
         }
 
@@ -591,7 +905,6 @@ public:
             spr.drawString(line2, 20, 144, 1);
             
             uint32_t dspBudgetCyc = (d.sampleRate == 96000) ? 160000u : 320000u;
-            // Turn text RED if there is a DSP deadline violation, DMA queue overflow, or I2S error
             if (d.peakDspCyc > dspBudgetCyc || d.underflows > 0 || d.rxErrors > 0 || d.txErrors > 0) {
                 spr.setTextColor(TFT_RED, TFT_BLACK);
             }
@@ -599,31 +912,7 @@ public:
             spr.setTextColor(TFT_YELLOW, TFT_BLACK);
         }
 
-        if (d.showSavingScreen) {
-            spr.fillRect(60, 45, 200, 60, TFT_BLUE);
-            spr.drawRect(60, 45, 200, 60, TFT_WHITE);
-            spr.setTextColor(TFT_WHITE, TFT_BLUE);
-            spr.setTextDatum(MC_DATUM);
-            spr.drawString("ENABLING BLE", 160, 65, 2);
-            spr.drawString("Rebooting...", 160, 85, 2);
-            
-        } else if (d.showKnobModeScreen) {
-            spr.fillRect(60, 45, 200, 60, TFT_DARKGREEN);
-            spr.drawRect(60, 45, 200, 60, TFT_WHITE);
-            spr.setTextColor(TFT_WHITE, TFT_DARKGREEN);
-            spr.setTextDatum(MC_DATUM);
-            spr.drawString("KNOB MODE", 160, 65, 2);
-            spr.drawString("Rebooting...", 160, 85, 2);
-            
-        } else if (d.showBleWarning) {
-            spr.fillRect(60, 45, 200, 60, DISP_COLOR_OFF);
-            spr.drawRect(60, 45, 200, 60, TFT_WHITE);
-            spr.setTextColor(TFT_WHITE, DISP_COLOR_OFF);
-            spr.setTextDatum(MC_DATUM);
-            spr.drawString("HOLD TO ENABLE BLE", 160, 65, 2);
-            spr.drawString("Reboot Required", 160, 85, 2);
-        }
-
+        renderModalOverlays(d);
         spr.pushSprite(0, 0);
     }
 };

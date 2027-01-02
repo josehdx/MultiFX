@@ -207,149 +207,297 @@ inline bool executePendingRoutingApply() {
 
     settingsNeedSaving = true;
     lastParameterChangeTime = millis();
-    DBG_PRINTF("[ROUTING] Applied SW=%u FZ=%u SY=%u PD=%u/%u VB=%u CH=%u FLG=0x%02X\n",
+    DBG_PRINTF("[ROUTING] Applied SW=%u FZ=%u SY=%u PD=%u/%u VB=0x%X CH=%u FB=%u H=0x%02X E=0x%02X P=0x%02X B=0x%02X A=0x%02X M=0x%02X\n",
                nextRouting.swellPos, nextRouting.freezeMode, nextRouting.synthPos,
                nextRouting.padSource, nextRouting.padEnvScope,
-               nextRouting.vibTarget, nextRouting.chorusOut, nextRouting.routingFlags);
+               nextRouting.vibMask, nextRouting.chorusOut, nextRouting.fbSource,
+               nextRouting.hubFlags, nextRouting.extFlags, nextRouting.pathFlags,
+               nextRouting.bandEnvFlags, nextRouting.advFlags, nextRouting.modFlags);
     return true;
 }
 
-// Broadcast current Modular FX Routing over BLE-MIDI (CC 20..23, 29..31)
+// Broadcast current Modular FX Routing over BLE-MIDI (CC 20..23, 29..36)
 inline void broadcastFxRoutingOverBle(const FxRoutingState& r) {
-    BluetoothManager::sendMidiToHost(0xB0, RoutingMidiCC::SWELL_POS,   encodeSwellPositionCC(r.swellPos));
-    BluetoothManager::sendMidiToHost(0xB0, RoutingMidiCC::FREEZE_MODE, encodeFreezeRouteCC(r.freezeMode));
-    BluetoothManager::sendMidiToHost(0xB0, RoutingMidiCC::SYNTH_POS,   encodeSynthPositionCC(r.synthPos));
-    BluetoothManager::sendMidiToHost(0xB0, RoutingMidiCC::PAD_ROUTE,   encodePadRouteCC(r.padSource, r.padEnvScope));
-    BluetoothManager::sendMidiToHost(0xB0, RoutingMidiCC::VIB_TARGET,  encodeVibratoTargetCC(r.vibTarget));
-    BluetoothManager::sendMidiToHost(0xB0, RoutingMidiCC::CHORUS_OUT,  encodeChorusOutputCC(r.chorusOut));
-    BluetoothManager::sendMidiToHost(0xB0, RoutingMidiCC::HUB_FLAGS,   encodeHubFlagsCC(r.routingFlags));
+    BluetoothManager::sendMidiToHost(0xB0, RoutingMidiCC::SWELL_POS,      encodeSwellPositionCC(r.swellPos));
+    BluetoothManager::sendMidiToHost(0xB0, RoutingMidiCC::FREEZE_MODE,    encodeFreezeRouteCC(r.freezeMode));
+    BluetoothManager::sendMidiToHost(0xB0, RoutingMidiCC::SYNTH_POS,      encodeSynthPositionCC(r.synthPos));
+    BluetoothManager::sendMidiToHost(0xB0, RoutingMidiCC::PAD_ROUTE,      encodePadRouteCC(r.padSource, r.padEnvScope));
+    BluetoothManager::sendMidiToHost(0xB0, RoutingMidiCC::VIB_TARGET,     encodeVibratoMaskCC(r.vibMask));
+    BluetoothManager::sendMidiToHost(0xB0, RoutingMidiCC::CHORUS_OUT,     encodeChorusOutputCC(r.chorusOut));
+    BluetoothManager::sendMidiToHost(0xB0, RoutingMidiCC::HUB_FLAGS,      encodeHubFlagsCC(r.hubFlags));
+    BluetoothManager::sendMidiToHost(0xB0, RoutingMidiCC::FEEDBACK_SRC,   encodeFeedbackSourceCC(r.fbSource));
+    BluetoothManager::sendMidiToHost(0xB0, RoutingMidiCC::EXT_FLAGS,      encodeExtFlagsCC(r.extFlags));
+    BluetoothManager::sendMidiToHost(0xB0, RoutingMidiCC::PATH_FLAGS,     encodePathFlagsCC(r.pathFlags));
+    BluetoothManager::sendMidiToHost(0xB0, RoutingMidiCC::BAND_ENV_FLAGS, encodeBandEnvFlagsCC(r.bandEnvFlags));
+    BluetoothManager::sendMidiToHost(0xB0, RoutingMidiCC::ADV_FLAGS,      encodeAdvFlagsCC(r.advFlags));
+    BluetoothManager::sendMidiToHost(0xB0, RoutingMidiCC::MOD_FLAGS,      encodeModFlagsCC(r.modFlags));
 }
 
-inline void updateChainEditStatusMessage(int slot) {
-    FxRoutingState liveSnap;
-    FxRoutingState draftSnap;
+inline uint16_t packLiveFxStatesMaskLocked() {
+    uint16_t mask = 0;
+    if (isWhammyActive)   mask |= (1u << 0);
+    if (isFrozen)         mask |= (1u << 1);
+    if (isFeedbackActive) mask |= (1u << 2);
+    if (isHarmonizerMode) mask |= (1u << 3);
+    if (isCapoMode)       mask |= (1u << 4);
+    if (isSynthMode)      mask |= (1u << 5);
+    if (isPadMode)        mask |= (1u << 6);
+    if (isChorusMode)     mask |= (1u << 7);
+    if (isSwellMode)      mask |= (1u << 8);
+    if (isVibratoMode)    mask |= (1u << 9);
+    return mask;
+}
+
+inline float currentChainPotNorm() {
+    int raw7 = pedals.getCalPar(0);
+    if (raw7 < 0) raw7 = 0;
+    if (raw7 > 127) raw7 = 127;
+    return static_cast<float>(raw7) / 127.0f;
+}
+
+inline void syncChainSessionMirrors() {
+    char statusBuf[64] = {};
     {
         CriticalSectionGuard lock(MidiRouter::paramMux);
-        liveSnap = activeFxRouting;
-        draftSnap = draftFxRouting;
+        draftFxRouting = chainEditSession.draftRouting;
+        chainEditSlot = modeToChainSlot(chainEditSession.cursorMode);
+        chainEditSession.formatStatusLine(statusBuf);
     }
-    char liveVal[8] = {};
-    char draftVal[8] = {};
-    formatChainSlotValue(slot, liveSnap, liveVal);
-    formatChainSlotValue(slot, draftSnap, draftVal);
-    if (strcmp(liveVal, draftVal) != 0) {
-        snprintf(uiDebugMessage, sizeof(uiDebugMessage), "%s:%s->%s*",
-                 chainSlotShortName(slot), liveVal, draftVal);
-    } else {
-        snprintf(uiDebugMessage, sizeof(uiDebugMessage), "%s:%s [LIVE]",
-                 chainSlotShortName(slot), liveVal);
-    }
+    snprintf(uiDebugMessage, sizeof(uiDebugMessage), "%s", statusBuf);
+}
+
+inline void updateChainEditStatusMessage(int /*slot*/) {
+    syncChainSessionMirrors();
 }
 
 inline void enterChainEditMode() {
+    const float potNorm = currentChainPotNorm();
+    const int curMode = (activeEffectMode.load(std::memory_order_acquire) % 10 + 10) % 10;
     {
         CriticalSectionGuard lock(MidiRouter::paramMux);
-        draftFxRouting = activeFxRouting;
+        const bool liveFx[10] = {
+            isWhammyActive, isFrozen, isFeedbackActive, isHarmonizerMode, isCapoMode,
+            isSynthMode, isPadMode, isChorusMode, isSwellMode, isVibratoMode
+        };
+        const bool liveMono = isMonoPolyActive.load(std::memory_order_acquire);
+        const float polyDry = fxParams[0][0];
+        const float monoDry = 1.0f - fxParams[0][4];
+        chainEditSession.begin(activeFxRouting, liveFx, liveMono, isVolumeMode, curMode, potNorm, polyDry, monoDry);
+        draftFxRouting = chainEditSession.draftRouting;
+        chainEditSlot = modeToChainSlot(chainEditSession.cursorMode);
     }
     for (int i = 0; i < 10; i++) {
         chainEditAnchorPar[i] = pedals.getCalPar(i % 5);
         chainEditPotPickedUp[i] = false;
     }
-    // Open directly on the routing slot matching the currently displayed effect
-    chainEditSlot = modeToChainSlot(activeEffectMode.load(std::memory_order_acquire));
-    chainEditAnchorPar[chainEditSlot] = pedals.getCalPar(0);
     isChainEditMode = true;
-    updateChainEditStatusMessage(chainEditSlot);
+    syncChainSessionMirrors();
 }
 
 inline void cancelChainEditMode() {
     {
         CriticalSectionGuard lock(MidiRouter::paramMux);
         draftFxRouting = activeFxRouting;
+        chainEditSession.draftRouting = chainEditSession.liveRouting;
+        for (int i = 0; i < 10; ++i) {
+            chainEditSession.draftFxEnabled[i] = chainEditSession.liveFxEnabled[i];
+        }
+        chainEditSession.draftMonoPoly = chainEditSession.liveMonoPoly;
+        chainEditSession.exitToBle = false;
     }
     isChainEditMode = false;
+    pedals.syncInitialPars();
     snprintf(uiDebugMessage, sizeof(uiDebugMessage), "CHAIN CANCEL");
 }
 
 inline bool commitChainEditMode() {
-    FxRoutingState staged;
-    bool changed = false;
+    FxRoutingState stagedRouting;
+    bool routingChanged = false;
+    bool fxChanged = false;
+    bool needLutRefresh = false;
+    bool wantExitToBle = false;
+    int focusMode = 0;
     {
         CriticalSectionGuard lock(MidiRouter::paramMux);
-        staged = draftFxRouting;
-        sanitizeFxRouting(staged);
-        changed = !fxRoutingEquals(staged, activeFxRouting);
+        stagedRouting = chainEditSession.draftRouting;
+        sanitizeFxRouting(stagedRouting);
+        routingChanged = !fxRoutingEquals(stagedRouting, activeFxRouting);
+        fxChanged = chainEditSession.hasFxStateChanges();
+        wantExitToBle = chainEditSession.exitToBle;
+        focusMode = chainEditSession.cursorMode % 10;
+
+        if (fxChanged) {
+            const bool prevCapo = isCapoMode;
+            const bool prevMono = isMonoPolyActive.load(std::memory_order_acquire);
+            isWhammyActive   = chainEditSession.draftFxEnabled[0];
+            isFrozen         = chainEditSession.draftFxEnabled[1];
+            isFeedbackActive = chainEditSession.draftFxEnabled[2];
+            isHarmonizerMode = chainEditSession.draftFxEnabled[3];
+            isCapoMode       = chainEditSession.draftFxEnabled[4];
+            isSynthMode      = chainEditSession.draftFxEnabled[5];
+            isPadMode        = chainEditSession.draftFxEnabled[6];
+            isChorusMode     = chainEditSession.draftFxEnabled[7];
+            isSwellMode      = chainEditSession.draftFxEnabled[8];
+            isVibratoMode    = chainEditSession.draftFxEnabled[9];
+            isMonoPolyActive.store(chainEditSession.draftMonoPoly, std::memory_order_release);
+            if (prevCapo != isCapoMode || prevMono != chainEditSession.draftMonoPoly) {
+                needLutRefresh = true;
+            }
+        }
+        activeEffectMode.store(focusMode, std::memory_order_release);
+        draftFxRouting = stagedRouting;
     }
+
     isChainEditMode = false;
-    if (changed) {
-        requestFxRoutingUpdate(staged);
+    pedals.syncInitialPars();
+
+    if (needLutRefresh) {
+        lutNeedsUpdate = true;
+        asyncLutUpdateRequested.store(true, std::memory_order_release);
+    }
+    dspNeedsCommit.store(true, std::memory_order_release);
+    if (fxChanged || routingChanged) {
+        settingsNeedSaving = true;
+        lastParameterChangeTime = millis();
+    }
+
+    if (wantExitToBle) {
+        {
+            CriticalSectionGuard lock(MidiRouter::paramMux);
+            activeFxRouting = stagedRouting;
+            pendingFxRouting = stagedRouting;
+        }
+        pendingRoutingApply.store(false, std::memory_order_release);
+        pendingChainExitToBle = true;
+        snprintf(uiDebugMessage, sizeof(uiDebugMessage), "SAVE -> BLE...");
+        return fxChanged || routingChanged;
+    }
+
+    if (routingChanged) {
+        requestFxRoutingUpdate(stagedRouting);
         snprintf(uiDebugMessage, sizeof(uiDebugMessage), "CHAIN COMMIT");
+    } else if (fxChanged) {
+        snprintf(uiDebugMessage, sizeof(uiDebugMessage), "FX CHAIN SET");
     } else {
         snprintf(uiDebugMessage, sizeof(uiDebugMessage), "CHAIN OK");
     }
-    return changed;
+    return fxChanged || routingChanged;
 }
 
-inline void applyChainPotValue(int slot, uint8_t val7) {
-    val7 &= 0x7Fu;
-    const int s = (slot % 10 + 10) % 10;
+inline void stepChainEditorCursor(int delta) {
+    const float potNorm = currentChainPotNorm();
     {
         CriticalSectionGuard lock(MidiRouter::paramMux);
-        uint8_t flags = sanitizeRoutingFlags(draftFxRouting.routingFlags);
-        switch (s) {
-            case 0: // SW: PRE, PFZ, PIT, MIX
-                draftFxRouting.swellPos = static_cast<uint8_t>(decodeSwellPositionCC(val7));
-                break;
-            case 1: // SY: PFZ, AFZ, PWH, PHR
-                draftFxRouting.synthPos = static_cast<uint8_t>(decodeSynthPositionCC(val7));
-                break;
-            case 2: // FZ: PSY, SER, DRN, PHD
-                draftFxRouting.freezeMode = static_cast<uint8_t>(decodeFreezeRouteCC(val7));
-                break;
-            case 3: // PD: 8 zones (4 taps x Global/Local)
-                decodePadRouteCC(val7, draftFxRouting.padSource, draftFxRouting.padEnvScope);
-                break;
-            case 4: { // FB: 6 zones = 3 FeedbackSourceTap x 2 FB_DECOUPLE_BEND
-                const uint8_t zone = (val7 <= 21) ? 0 : (val7 <= 42) ? 1 : (val7 <= 63) ? 2 :
-                                     (val7 <= 84) ? 3 : (val7 <= 105) ? 4 : 5;
-                const FeedbackSourceTap tap = static_cast<FeedbackSourceTap>(zone % 3);
-                flags = withFeedbackSourceTap(flags, tap);
-                if (zone >= 3) flags |= RoutingFlags::FB_DECOUPLE_BEND;
-                else           flags = static_cast<uint8_t>(flags & ~RoutingFlags::FB_DECOUPLE_BEND);
-                draftFxRouting.routingFlags = sanitizeRoutingFlags(flags);
-                break;
-            }
-            case 5: // VB: WH, GLB, HR, W+H, CH
-                draftFxRouting.vibTarget = static_cast<uint8_t>(decodeVibratoTargetCC(val7));
-                break;
-            case 6: { // CH: 4 zones = Diffuser/Direct x Bend/Fixed
-                const uint8_t zone = (val7 <= 31) ? 0 : (val7 <= 63) ? 1 : (val7 <= 95) ? 2 : 3;
-                draftFxRouting.chorusOut = static_cast<uint8_t>(zone & 0x01u);
-                if (zone >= 2) flags |= RoutingFlags::CH_DECOUPLE_BEND;
-                else           flags = static_cast<uint8_t>(flags & ~RoutingFlags::CH_DECOUPLE_BEND);
-                draftFxRouting.routingFlags = sanitizeRoutingFlags(flags);
-                break;
-            }
-            case 7: // WH: BND vs LCK (WH_LOCK_BENDER)
-                if (val7 >= 64) flags |= RoutingFlags::WH_LOCK_BENDER;
-                else            flags = static_cast<uint8_t>(flags & ~RoutingFlags::WH_LOCK_BENDER);
-                draftFxRouting.routingFlags = sanitizeRoutingFlags(flags);
-                break;
-            case 8: // HR: BND vs FIX (HR_DECOUPLE_BEND)
-                if (val7 >= 64) flags |= RoutingFlags::HR_DECOUPLE_BEND;
-                else            flags = static_cast<uint8_t>(flags & ~RoutingFlags::HR_DECOUPLE_BEND);
-                draftFxRouting.routingFlags = sanitizeRoutingFlags(flags);
-                break;
-            case 9: // CP: ALL vs W+H (CP_PRIMARY_HARMONY_ONLY)
-                if (val7 >= 64) flags |= RoutingFlags::CP_PRIMARY_HARMONY_ONLY;
-                else            flags = static_cast<uint8_t>(flags & ~RoutingFlags::CP_PRIMARY_HARMONY_ONLY);
-                draftFxRouting.routingFlags = sanitizeRoutingFlags(flags);
-                break;
-            default:
-                break;
-        }
+        chainEditSession.stepCursor(delta, potNorm);
     }
-    updateChainEditStatusMessage(s);
+    syncChainSessionMirrors();
+}
+
+inline void stepChainEditorSubTab(int delta = 1) {
+    const float potNorm = currentChainPotNorm();
+    {
+        CriticalSectionGuard lock(MidiRouter::paramMux);
+        chainEditSession.stepSubTab(delta, potNorm);
+    }
+    syncChainSessionMirrors();
+}
+
+inline void toggleChainEditorFocusedFx() {
+    const float potNorm = currentChainPotNorm();
+    {
+        CriticalSectionGuard lock(MidiRouter::paramMux);
+        chainEditSession.toggleFocusedFxEnabled(potNorm);
+    }
+    syncChainSessionMirrors();
+}
+
+inline void applyChainEditorPot(uint8_t val7) {
+    {
+        CriticalSectionGuard lock(MidiRouter::paramMux);
+        chainEditSession.applyPot7Bit(val7);
+    }
+    syncChainSessionMirrors();
+}
+
+inline void applyChainPotValue(int /*slot*/, uint8_t val7) {
+    applyChainEditorPot(val7);
+}
+
+inline void toggleChainEditorEffectFromMidi(int targetEffect) {
+    const float potNorm = currentChainPotNorm();
+    {
+        CriticalSectionGuard lock(MidiRouter::paramMux);
+        chainEditSession.toggleEffectFromMidiTarget(targetEffect, potNorm);
+    }
+    syncChainSessionMirrors();
+}
+
+inline void applyChainEditorRoutingCcFromMidi(uint8_t cc, uint8_t val7) {
+    const float potNorm = currentChainPotNorm();
+    {
+        CriticalSectionGuard lock(MidiRouter::paramMux);
+        chainEditSession.applyRoutingMidiCc(cc, val7, potNorm);
+    }
+    syncChainSessionMirrors();
+}
+
+inline void executeChainExitToBle(bool btConnected) {
+#if defined(FW_MODE_HYBRID)
+    DSPCoreState* activeDSP = dspActiveState.load(std::memory_order_acquire);
+    uint32_t watermarkVal = 0;
+    #ifdef ENABLE_ADVANCED_TELEMETRY
+    watermarkVal = lut_stack_watermark.load(std::memory_order_relaxed);
+    #endif
+
+    showSavingScreen = true;
+    if (activeDSP) {
+        BoardHAL::updateUI(activeDSP, currentPB1, currentPB2, currentPB3, currentCC11,
+                           ui_audio_level.load(std::memory_order_acquire),
+                           ui_output_level.load(std::memory_order_acquire),
+                           core0_dsp_load.load(std::memory_order_relaxed),
+                           core1_ctrl_load.load(std::memory_order_relaxed),
+                           currentSampleRate.load(std::memory_order_acquire),
+                           max_loop_latency_ms.exchange(0, std::memory_order_relaxed),
+                           audio_underflow_count.load(std::memory_order_relaxed),
+                           watermarkVal, btConnected, latestBat,
+                           isMonoPolyActive.load(std::memory_order_acquire),
+                           uiDebugMessage);
+    }
+    vTaskDelay(pdMS_TO_TICKS(150));
+
+    tryParkAudioTasks(500);
+    pedals.pauseDma();
+    I2SManager::disableAndDestroyChannels();
+
+    AppSettings cs;
+    memset(&cs, 0, sizeof(AppSettings));
+    uint16_t fxStatesMask = 0;
+    int actMode = 0;
+    int latM = 0;
+    int fbI = 0;
+    FxRoutingState routeToSave;
+    {
+        CriticalSectionGuard lock(MidiRouter::paramMux);
+        for (int i = 0; i < 10; ++i) {
+            cs.fxMem[i] = effectMemory[i];
+            for (int p = 0; p < 5; ++p) cs.params[i][p] = fxParams[i][p];
+        }
+        fxStatesMask = packLiveFxStatesMaskLocked();
+        actMode = activeEffectMode.load(std::memory_order_relaxed);
+        latM = latencyMode.load(std::memory_order_relaxed);
+        fbI = constrain(feedbackIntervalIdx.load(std::memory_order_relaxed), 0, 4);
+        routeToSave = activeFxRouting;
+    }
+
+    settingsMgr.save(preferences, actMode, latM, fbI, isPB2WiperMode,
+                     isVolumeMode, fxStatesMask, currentSampleRate.load(std::memory_order_acquire),
+                     &cs, sizeof(AppSettings));
+    settingsMgr.saveRouting(preferences, routeToSave);
+    preferences.putBool("knobEditMode", false);
+    ESP.restart();
+#else
+    (void)btConnected;
+#endif
 }
 
 // Non-blocking trigger

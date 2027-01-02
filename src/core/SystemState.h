@@ -1,5 +1,6 @@
 #pragma once
 #include "RoutingConfig.h"
+#include "ChainEditorUI.h"
 #define ENABLE_ADVANCED_TELEMETRY 
 
 #include <Arduino.h>
@@ -44,7 +45,7 @@ struct __attribute__((aligned(64))) DSPCoreState {
     bool w, fz, fb, hr, cp, sy, pd, ch, sw, vb;
     float vg;
     FxRoutingState routing;
-    uint8_t _padding[44]; 
+    uint8_t _padding[36]; 
 };
 
 struct AppSettings {
@@ -72,6 +73,8 @@ extern FxRoutingState pendingFxRouting;
 extern std::atomic<bool> pendingRoutingApply;
 extern std::atomic<bool> routingFilterResetRequested;
 extern bool isChainEditMode;
+inline ChainEditorSession chainEditSession;
+inline volatile bool pendingChainExitToBle = false;
 extern bool g_inBleMidiDispatch;
 extern uint8_t chainEditSlot;
 extern FxRoutingState draftFxRouting;

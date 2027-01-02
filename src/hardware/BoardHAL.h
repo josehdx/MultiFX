@@ -138,7 +138,8 @@ public:
             smoothBatRaw = (smoothBatRaw * 0.95f) + (batVal * 0.05f);
         }
         
-        if (millis() - lastDisplayUpdate >= 250 || showSavingScreen || showKnobModeScreen) {
+        const unsigned long uiIntervalMs = isChainEditMode ? 60UL : 250UL;
+        if (millis() - lastDisplayUpdate >= uiIntervalMs || showSavingScreen || showKnobModeScreen) {
             lastDisplayUpdate = millis();
             DisplayData dData;
             
@@ -184,7 +185,8 @@ public:
             dData.chainEditSlot = chainEditSlot;
             dData.routing = activeDSP->routing;
             dData.draftRouting = draftFxRouting;
-            dData.chainEditDirty = isChainEditMode && !fxRoutingEquals(draftFxRouting, activeDSP->routing);
+            dData.chainSession = chainEditSession;
+            dData.chainEditDirty = isChainEditMode && (chainEditSession.isDirty() || !fxRoutingEquals(draftFxRouting, activeDSP->routing));
             dData.showBleWarning = showBleWarning;
             dData.showSavingScreen = showSavingScreen;
             dData.showKnobModeScreen = showKnobModeScreen;

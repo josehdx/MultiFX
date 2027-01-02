@@ -70,6 +70,12 @@ public:
             case RoutingMidiCC::VIB_TARGET:
             case RoutingMidiCC::CHORUS_OUT:
             case RoutingMidiCC::HUB_FLAGS:
+            case RoutingMidiCC::FEEDBACK_SRC:
+            case RoutingMidiCC::EXT_FLAGS:
+            case RoutingMidiCC::PATH_FLAGS:
+            case RoutingMidiCC::BAND_ENV_FLAGS:
+            case RoutingMidiCC::ADV_FLAGS:
+            case RoutingMidiCC::MOD_FLAGS:
                 action.event = MidiEvent::ROUTING_UPDATE;
                 break;
             case 24: case 25: case 26: case 27: case 28:

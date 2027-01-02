@@ -156,6 +156,11 @@ void loop() {
         executePendingRoutingApply();
     }
 
+    if (pendingChainExitToBle) {
+        pendingChainExitToBle = false;
+        executeChainExitToBle(btConnected);
+    }
+
     {
         static bool prevBleHostConnected = false;
         static uint32_t bleRoutingSyncAtMs = 0;
@@ -211,20 +216,28 @@ void loop() {
             AppSettings currentSettings;
             memset(&currentSettings, 0, sizeof(AppSettings));
             uint16_t currentFxStates = 0;
-            
-            for(int i = 0; i < 10; i++) {
-                currentSettings.fxMem[i] = effectMemory[i];
-                for(int p = 0; p < 5; p++) {
-                    currentSettings.params[i][p] = fxParams[i][p];
+            int saveActiveMode = 0;
+            int saveLatMode = 0;
+            int saveFbIdx = 0;
+            {
+                CriticalSectionGuard lock(MidiRouter::paramMux);
+                for(int i = 0; i < 10; i++) {
+                    currentSettings.fxMem[i] = effectMemory[i];
+                    for(int p = 0; p < 5; p++) {
+                        currentSettings.params[i][p] = fxParams[i][p];
+                    }
                 }
-                if ((&activeDSP->w)[i]) currentFxStates |= (1 << i);
+                currentFxStates = packLiveFxStatesMaskLocked();
+                saveActiveMode = activeEffectMode.load(std::memory_order_relaxed);
+                saveLatMode = latencyMode.load(std::memory_order_relaxed);
+                saveFbIdx = constrain(feedbackIntervalIdx.load(std::memory_order_relaxed), 0, 4);
             }
             
             uint32_t sr = currentSampleRate.load(std::memory_order_acquire);
             settingsMgr.save(preferences,
-                               activeDSP->activeMode,
-                               activeDSP->latMode,
-                               activeDSP->fbIdx,
+                               saveActiveMode,
+                               saveLatMode,
+                               saveFbIdx,
                                isPB2WiperMode,
                                isVolumeMode,
                                currentFxStates,

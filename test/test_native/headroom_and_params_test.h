@@ -10,6 +10,7 @@
 #include <stdio.h>
 #include "MixdownHeadroom.h"
 #include "RoutingConfig.h"
+#include "ChainEditorUI.h"
 
 inline void runHeadroomAndParamParityTests() {
     // 1. Single & dual-bus rigs stay at unity (1.0f) when active gain sum <= 1.20f
@@ -100,59 +101,98 @@ inline void runHeadroomAndParamParityTests() {
     }
 #endif
 
-    // 6. Expanded Modular FX Routing contract (8-byte POD, Pre-FX Swell default, CC 20..23 & 29..31, 10-slot CHAIN EDIT)
+    // 6. Expanded 13-CC / 16-Byte Modular FX Routing contract (CC 20..23 & 29..37, 131,648 spatial combos)
     {
-        static_assert(sizeof(FxRoutingState) == 8, "FxRoutingState size");
+        static_assert(sizeof(FxRoutingState) == 16, "FxRoutingState size");
         const FxRoutingState def = makeDefaultFxRouting();
         assert(def.swellPos == static_cast<uint8_t>(SwellPosition::PRE_FX_INPUT));
         assert(encodeSwellPositionCC(def.swellPos) == 0);
-        assert(encodeFreezeRouteCC(def.freezeMode) == 43);
+        assert(encodeFreezeRouteCC(def.freezeMode) == 17);
         assert(encodeSynthPositionCC(def.synthPos) == 0);
         assert(encodePadRouteCC(def.padSource, def.padEnvScope) == 0);
-        assert(encodeVibratoTargetCC(def.vibTarget) == 0);
+        assert(encodeVibratoMaskCC(def.vibMask) == 0);
         assert(encodeChorusOutputCC(def.chorusOut) == 0);
-        assert(encodeHubFlagsCC(def.routingFlags) == 0);
+        assert(encodeHubFlagsCC(def.hubFlags) == 0);
+        assert(encodeFeedbackSourceCC(def.fbSource) == 0);
+        assert(encodeExtFlagsCC(def.extFlags) == 0);
+        assert(encodePathFlagsCC(def.pathFlags) == 0);
+        assert(encodeBandEnvFlagsCC(def.bandEnvFlags) == 0);
+        assert(encodeAdvFlagsCC(def.advFlags) == 0);
+        assert(encodeModFlagsCC(def.modFlags) == 0);
+        assert(getCapoMask(def.advFlags) == VoiceMaskBits::ALL);
 
-        for (uint8_t sw = 0; sw <= 3; ++sw) {
+        for (uint8_t sw = 0; sw <= 10; ++sw) {
             assert(static_cast<uint8_t>(decodeSwellPositionCC(encodeSwellPositionCC(sw))) == sw);
         }
-        for (uint8_t fz = 0; fz <= 3; ++fz) {
+        for (uint8_t fz = 0; fz <= 10; ++fz) {
             assert(static_cast<uint8_t>(decodeFreezeRouteCC(encodeFreezeRouteCC(fz))) == fz);
         }
-        for (uint8_t sy = 0; sy <= 3; ++sy) {
+        for (uint8_t sy = 0; sy <= 16; ++sy) {
             assert(static_cast<uint8_t>(decodeSynthPositionCC(encodeSynthPositionCC(sy))) == sy);
         }
-        for (uint8_t tap = 0; tap <= 3; ++tap) {
+        for (uint8_t tap = 0; tap <= 7; ++tap) {
             for (uint8_t env = 0; env <= 1; ++env) {
                 uint8_t dTap = 99, dEnv = 99;
                 decodePadRouteCC(encodePadRouteCC(tap, env), dTap, dEnv);
                 assert(dTap == tap && dEnv == env);
             }
         }
-        for (uint8_t vb = 0; vb <= 4; ++vb) {
-            assert(static_cast<uint8_t>(decodeVibratoTargetCC(encodeVibratoTargetCC(vb))) == vb);
+        for (uint8_t vm = 1; vm <= 15; ++vm) {
+            assert(decodeVibratoMaskCC(encodeVibratoMaskCC(vm)) == vm);
         }
+        assert(decodeVibratoMaskCC(0) == VoiceMaskBits::WH);
         for (uint8_t ch = 0; ch <= 1; ++ch) {
             assert(static_cast<uint8_t>(decodeChorusOutputCC(encodeChorusOutputCC(ch))) == ch);
         }
+        for (uint8_t fb = 0; fb <= 7; ++fb) {
+            assert(static_cast<uint8_t>(decodeFeedbackSourceCC(encodeFeedbackSourceCC(fb))) == fb);
+        }
+        for (uint8_t cm = 1; cm <= 15; ++cm) {
+            const uint8_t a = withCapoMask(
+                AdvRoutingFlags::AMBIENT_PHASE_INV | AdvRoutingFlags::WH_CONTRARY_BEND | AdvRoutingFlags::WET_ONLY_CAPTURE, cm);
+            assert(getCapoMask(decodeAdvFlagsCC(encodeAdvFlagsCC(a))) == cm);
+            assert((a & AdvRoutingFlags::WET_ONLY_CAPTURE) != 0);
+        }
         for (int flg = 0; flg < 128; ++flg) {
-            const uint8_t clean = sanitizeRoutingFlags(static_cast<uint8_t>(flg));
-            assert((clean & RoutingFlags::FB_SOURCE_MASK) <= 2u);
-            assert(decodeHubFlagsCC(encodeHubFlagsCC(clean)) == clean);
+            const uint8_t hClean = sanitizeHubFlags(static_cast<uint8_t>(flg));
+            assert(static_cast<uint8_t>(getDryBandMode(hClean)) <= 2u);
+            assert(decodeHubFlagsCC(encodeHubFlagsCC(hClean)) == hClean);
+
+            const uint8_t eClean = sanitizeExtFlags(static_cast<uint8_t>(flg));
+            assert(decodeExtFlagsCC(encodeExtFlagsCC(eClean)) == eClean);
+
+            const uint8_t pClean = sanitizePathFlags(static_cast<uint8_t>(flg));
+            assert(static_cast<uint8_t>(getChorusBandMode(pClean)) <= 2u);
+            assert(static_cast<uint8_t>(getFeedbackBandMode(pClean)) <= 2u);
+            assert(decodePathFlagsCC(encodePathFlagsCC(pClean)) == pClean);
+
+            const uint8_t bClean = sanitizeBandEnvFlags(static_cast<uint8_t>(flg));
+            assert(static_cast<uint8_t>(getHarmonyBandMode(bClean)) <= 2u);
+            assert(static_cast<uint8_t>(getWhammyBandMode(bClean)) <= 2u);
+            assert(decodeBandEnvFlagsCC(encodeBandEnvFlagsCC(bClean)) == bClean);
+
+            const uint8_t aClean = sanitizeAdvFlags(static_cast<uint8_t>(flg));
+            assert(decodeAdvFlagsCC(encodeAdvFlagsCC(aClean)) == aClean);
+            assert(getCapoMask(aClean) >= 1u && getCapoMask(aClean) <= 15u);
+
+            const uint8_t mClean = sanitizeModFlags(static_cast<uint8_t>(flg));
+            assert(static_cast<uint8_t>(getDiffuserShareMode(mClean)) <= 2u);
+            assert(decodeModFlagsCC(encodeModFlagsCC(mClean)) == mClean);
         }
 
-        // Verify buildLinearChainOrder always emits all 10 unique modes (0..9)
-        for (uint8_t sw = 0; sw <= 3; ++sw) {
-            for (uint8_t fz = 0; fz <= 3; ++fz) {
-                for (uint8_t sy = 0; sy <= 3; ++sy) {
-                    for (uint8_t pd = 0; pd <= 3; ++pd) {
-                        for (uint8_t fb = 0; fb <= 2; ++fb) {
+        // Verify buildLinearChainOrder emits all 10 unique modes across all 131,648 spatial combos
+        int spatialCount = 0;
+        for (uint8_t sw = 0; sw <= 10; ++sw) {
+            for (uint8_t fz = 0; fz <= 10; ++fz) {
+                for (uint8_t sy = 0; sy <= 16; ++sy) {
+                    for (uint8_t pd = 0; pd <= 7; ++pd) {
+                        for (uint8_t fb = 0; fb <= 7; ++fb) {
                             FxRoutingState r = def;
                             r.swellPos = sw;
                             r.freezeMode = fz;
                             r.synthPos = sy;
                             r.padSource = pd;
-                            r.routingFlags = fb;
+                            r.fbSource = fb;
                             int order[10] = {};
                             const int n = buildLinearChainOrder(r, order);
                             assert(n == 10);
@@ -162,29 +202,206 @@ inline void runHeadroomAndParamParityTests() {
                                 mask |= static_cast<uint16_t>(1u << order[k]);
                             }
                             assert(mask == 0x03FFu);
+                            spatialCount++;
                         }
                     }
                 }
             }
         }
+        assert(spatialCount == 131648);
+    }
 
-        // Verify all 10 CHAIN EDIT slots map 1-to-1 with modes 0..9 and detect Live vs Final diffs
-        uint16_t modeMask = 0;
-        for (int slot = 0; slot < 10; ++slot) {
-            const int m = chainSlotToMode(slot);
-            assert(static_cast<int>(modeToChainSlot(m)) == slot);
-            modeMask |= static_cast<uint16_t>(1u << m);
-            assert(!isChainSlotModified(slot, def, def));
+    // 7. Full-Screen 320x170 Blueprint ChainEditorUI (13-CC Sub-Tabs, Pickup Guard & 131,648 Layouts)
+    {
+        PotPickupGuard g;
+        g.arm(0.0f, 0.92f);
+        assert(!g.captured);
+        assert(g.status() == PickupStatus::LOCKED_TURN_LEFT);
+        assert(!g.update(0.80f));
+        assert(g.update(0.03f));
+        assert(g.captured);
+
+        const FxRoutingState defR = makeDefaultFxRouting();
+        const bool bootFx[10] = {true, false, false, false, false, false, false, false, false, false};
+        ChainEditorSession sess;
+        sess.begin(defR, bootFx, false, false, 0, 0.5f);
+        assert(!sess.isDirty());
+
+        sess.stepCursor(+1, 0.90f);
+        assert(sess.cursorMode == 8);
+        sess.toggleFocusedFxEnabled(0.90f);
+        assert(sess.isEffectVisibleInDraft(8));
+        assert(sess.applyPot7Bit(0));
+        assert(sess.applyPot7Bit(127));
+        assert(sess.draftRouting.swellPos == static_cast<uint8_t>(SwellPosition::DRY_WET_XFADE));
+
+        // Remote MIDI CC 37 stages into draft and focuses VB.LFO
+        assert(sess.applyRoutingMidiCc(RoutingMidiCC::MOD_FLAGS,
+            ModRoutingFlags::VIB_FILTER_MOD | ModRoutingFlags::VIB_ANTI_PHASE | ModRoutingFlags::DRY_PHASE_INV, 0.50f));
+        assert(sess.cursorMode == 9);
+        assert(sess.activeSubTabKind() == ChainSubTabKind::VB_MOD);
+        assert((sess.draftRouting.modFlags & ModRoutingFlags::DRY_PHASE_INV) != 0);
+
+        // Context-aware sub-tab & PAR1 zone filtering on minimal vs. expanded rigs
+        {
+            const bool whOnly[10] = {true, false, false, false, false, false, false, false, false, false};
+            ChainEditorSession minSess;
+            minSess.begin(defR, whOnly, false, false, 0, 0.0f, 0.0f, 0.0f);
+            ChainSubTabKind visTabs[kMaxChainSubTabs] = {};
+            // WH only + DRY=0% hides DRY, SPL & PHS -> 4 tabs (ON, BND, FRQ, EXT) instead of 7
+            assert(minSess.getVisibleSubTabsForMode(0, visTabs) == 4);
+
+            // Enable Synth (5) -> SY_POS narrows PAR1 0..127 across 5 valid zones instead of 17
+            minSess.draftFxEnabled[5] = true;
+            minSess.selectEffect(5, 0.0f);
+            assert(minSess.activeSubTabKind() == ChainSubTabKind::SY_POS);
+            uint8_t visZones[kMaxSubTabZones] = {};
+            assert(minSess.buildVisibleZones(ChainSubTabKind::SY_POS, visZones) == 5);
+            assert(strcmp(minSess.formatContextZoneLabel(ChainSubTabKind::SY_POS, 0), "Pre-Hub In") == 0);
+
+            assert(minSess.applyPot7Bit(35));
+            assert(minSess.draftRouting.synthPos == static_cast<uint8_t>(SynthPosition::POST_WHAMMY_VOICE));
+            assert(minSess.applyPot7Bit(127));
+            assert(minSess.draftRouting.synthPos == static_cast<uint8_t>(SynthPosition::PARALLEL_WHAMMY));
+
+            // Enable Pad (6) in draft -> Post-Pad & Par-Pad immediately unlock (7 zones)
+            minSess.draftFxEnabled[6] = true;
+            assert(minSess.buildVisibleZones(ChainSubTabKind::SY_POS, visZones) == 7);
+            assert(minSess.applyPot7Bit(127));
+            assert(minSess.draftRouting.synthPos == static_cast<uint8_t>(SynthPosition::PARALLEL_PAD));
+
+            // Bypass Pad while Synth is routed to Par Pad -> retained safely with [OFF] status tag
+            minSess.draftFxEnabled[6] = false;
+            assert(minSess.buildVisibleZones(ChainSubTabKind::SY_POS, visZones) == 6);
+            char stLine[64] = {};
+            minSess.formatStatusLine(stLine);
+            assert(strstr(stLine, "[OFF]") != nullptr);
         }
-        assert(modeMask == 0x03FFu);
 
-        FxRoutingState mod = def;
-        mod.swellPos = static_cast<uint8_t>(SwellPosition::PITCH_VOICES);
-        mod.routingFlags = RoutingFlags::HR_DECOUPLE_BEND | RoutingFlags::WH_LOCK_BENDER;
-        assert(isChainSlotModified(0, def, mod));
-        assert(isChainSlotModified(7, def, mod));
-        assert(isChainSlotModified(8, def, mod));
-        assert(!isChainSlotModified(1, def, mod));
+        // Exact DSP-matched contextual predicates (Pure Wah lock, Split, Synth Env, Serial vs Drone Ambient, Vib Anti-Phase)
+        {
+            // 1. WH + Pad (Post-Mix) + Exp Wah ON (no HR/CH/FB) -> Lock WH unlocks for Pure Wah; Split hidden!
+            const bool padOnly[10] = {true, false, false, false, false, false, true, false, false, false};
+            ChainEditorSession s;
+            FxRoutingState r = defR;
+            r.padSource = static_cast<uint8_t>(PadSourceTap::POST_MIX);
+            r.hubFlags = HubCouplingFlags::EXP_WAH_FILTER;
+            s.begin(r, padOnly, false, false, 0, 0.0f, 0.0f, 0.0f);
+            assert(s.isRawZoneAvailableInDraft(ChainSubTabKind::WH_BEND, 2));
+            assert(strcmp(s.formatContextZoneLabel(ChainSubTabKind::WH_BEND, 2), "Lock(PureWah)") == 0);
+            assert(!s.draftHasSplitLowConsumer() && !s.draftHasSplitHighConsumer());
+            assert(!s.isSubTabRelevantInDraft(0, ChainSubTabKind::WH_SPLIT));
+
+            // 2. Synth Pre-Freeze (Full Band) hides ENV_SRC & DIF; Par Dry unlocks ENV_SRC, DIF, DryBand & Split(Hi)
+            const bool syOnly[10] = {true, false, false, false, false, true, false, false, false, false};
+            s.begin(defR, syOnly, false, false, 5, 0.0f, 0.0f, 0.0f);
+            assert(!s.draftSyReadsCustomEnv());
+            assert(!s.isSubTabRelevantInDraft(5, ChainSubTabKind::ENV_SRC));
+            assert(!s.isSubTabRelevantInDraft(5, ChainSubTabKind::DIFF_SHARE));
+            assert(!s.draftShowDryBand());
+            s.applyZoneIndex(ChainSubTabKind::SY_POS, static_cast<uint8_t>(SynthPosition::PARALLEL_DRY));
+            assert(s.draftSyReadsCustomEnv());
+            assert(s.isSubTabRelevantInDraft(5, ChainSubTabKind::ENV_SRC));
+            assert(s.isSubTabRelevantInDraft(5, ChainSubTabKind::DIFF_SHARE));
+            assert(s.draftShowDryBand() && s.draftHasSplitHighConsumer());
+
+            // 3. Serial Freeze does NOT unlock Ambient Swell; Drone Freeze DOES
+            const bool fzSw[10] = {true, true, false, false, false, false, false, false, true, false};
+            s.begin(defR, fzSw, false, false, 8, 0.0f, 0.0f, 0.0f);
+            assert(!s.draftHasAmbientBuses());
+            assert(!s.isRawZoneAvailableInDraft(ChainSubTabKind::SW_POS, static_cast<uint8_t>(SwellPosition::AMBIENT_ONLY)));
+            s.draftRouting.freezeMode = static_cast<uint8_t>(FreezeRouteMode::PARALLEL_DRONE);
+            assert(s.draftHasAmbientBuses());
+            assert(s.isRawZoneAvailableInDraft(ChainSubTabKind::SW_POS, static_cast<uint8_t>(SwellPosition::AMBIENT_ONLY)));
+
+            // 4. Vibrato Anti-Phase requires HR or CH BOTH enabled AND in vibMask
+            const bool hrVb[10] = {true, false, false, true, false, false, false, false, false, true};
+            s.begin(defR, hrVb, false, false, 9, 0.0f, 0.0f, 0.0f);
+            assert(!s.draftShowVibAntiPhase());
+            assert(!s.isSubTabRelevantInDraft(9, ChainSubTabKind::VB_MOD));
+            s.draftRouting.vibMask = VoiceMaskBits::WH | VoiceMaskBits::HR;
+            assert(s.draftShowVibAntiPhase());
+            assert(s.isSubTabRelevantInDraft(9, ChainSubTabKind::VB_MOD));
+            // 5. Execution-order dead-tap guards: Par FB & Par Pad synth vs FB / Pad / Idle Diffuser / Freeze
+            {
+                const bool noCh[10] = {true, true, true, true, true, true, true, false, true, true};
+                s.begin(defR, noCh, false, false, 5, 0.0f, 0.5f, 0.5f);
+                s.draftRouting.synthPos = static_cast<uint8_t>(SynthPosition::PARALLEL_FEEDBACK);
+                assert(!s.draftSyFeedsFeedback());
+                assert(s.draftSyFeedsPad());
+                assert(s.draftSyCanUseIdleDiffuser());
+                assert(!s.isRawZoneAvailableInDraft(ChainSubTabKind::FB_TAP, static_cast<uint8_t>(FeedbackSourceTap::PARALLEL_SYNTH)));
+
+                s.draftRouting.synthPos = static_cast<uint8_t>(SynthPosition::PARALLEL_PAD);
+                assert(!s.draftSyFeedsFeedback());
+                assert(!s.draftSyFeedsPad());
+                assert(!s.draftSyCanUseIdleDiffuser());
+                assert(!s.isRawZoneAvailableInDraft(ChainSubTabKind::PD_TAP, static_cast<uint8_t>(PadSourceTap::PARALLEL_SYNTH)));
+                assert(!s.isRawZoneAvailableInDraft(ChainSubTabKind::DIFF_SHARE, 1));
+                assert(!s.isSubTabRelevantInDraft(5, ChainSubTabKind::DIFF_SHARE));
+                assert(s.isRawZoneAvailableInDraft(
+                    ChainSubTabKind::FZ_POS,
+                    ChainEditorSession::freezeModeToPotZone(static_cast<uint8_t>(FreezeRouteMode::PAR_SYNTH_DRONE))));
+            }
+        }
+
+        // Every mode's sub-tabs round-trip all zones cleanly across all 13 CCs
+        const bool allOn[10] = {true, true, true, true, true, true, true, true, true, true};
+        sess.begin(defR, allOn, false, true, 0, 0.0f);
+        for (uint8_t m = 0; m < 10; ++m) {
+            sess.selectEffect(m, 0.0f);
+            ChainSubTabKind tabs[kMaxChainSubTabs] = {};
+            const uint8_t nTabs = ChainEditorSession::getSubTabsForMode(m, tabs);
+            assert(nTabs >= 3 && nTabs <= 7);
+            for (uint8_t t = 0; t < nTabs; ++t) {
+                sess.subTabIdx = t;
+                const ChainSubTabKind kind = tabs[t];
+                const uint8_t zCount = sess.subTabZoneCount(kind);
+                for (uint8_t z = 0; z < zCount; ++z) {
+                    sess.applyZoneIndex(kind, z);
+                    assert(sess.getZoneIndexForState(kind, sess.draftRouting, sess.draftFxEnabled, sess.draftMonoPoly) == z);
+                    assert(strlen(ChainEditorSession::formatZoneLabel(kind, z)) > 0);
+                }
+            }
+        }
+
+        // Verify Font-1-safe 320x170 pixel bounding boxes across all 131,648 spatial topologies
+        sess.begin(defR, allOn, false, true, 5, 0.0f);
+        ChainBlueprintLayout layout;
+        int checked = 0;
+        for (uint8_t sw = 0; sw <= 10; ++sw) {
+            for (uint8_t fz = 0; fz <= 10; ++fz) {
+                for (uint8_t sy = 0; sy <= 16; ++sy) {
+                    for (uint8_t pd = 0; pd <= 7; ++pd) {
+                        for (uint8_t fb = 0; fb <= 7; ++fb) {
+                            sess.draftRouting.swellPos = sw;
+                            sess.draftRouting.freezeMode = fz;
+                            sess.draftRouting.synthPos = sy;
+                            sess.draftRouting.padSource = pd;
+                            sess.draftRouting.fbSource = fb;
+                            sess.cursorMode = static_cast<uint8_t>(checked % 10);
+
+                            ChainBlueprintBuilder::buildChainBlueprintLayout(sess, layout);
+                            assert(layout.nodeCount >= 12 && layout.nodeCount <= 28);
+                            assert(layout.trayCount == 0);
+                            uint16_t seen = 0;
+                            for (uint8_t i = 0; i < layout.nodeCount; ++i) {
+                                const auto& b = layout.nodes[i];
+                                assert(b.x >= 0 && b.w >= 11 && (b.x + b.w) <= 320);
+                                assert(b.y >= 19 && b.h >= 10 && (b.y + b.h) <= 92);
+                                if (strcmp(b.label, "OUT") == 0) assert(b.w == 20);
+                                if (b.modeIndex >= 0 && !b.isGhost) {
+                                    seen |= static_cast<uint16_t>(1u << b.modeIndex);
+                                }
+                            }
+                            assert(seen == 0x03FFu);
+                            ++checked;
+                        }
+                    }
+                }
+            }
+        }
+        assert(checked == 131648);
     }
 
     printf("[PASS] 7-bus mixdown headroom, monotonic C2 soft-limiter & MonoPoly CC tests\n");

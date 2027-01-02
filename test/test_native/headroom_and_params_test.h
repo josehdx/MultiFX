@@ -345,6 +345,36 @@ inline void runHeadroomAndParamParityTests() {
             }
         }
 
+        // Feedback Hub Pitch Gating (FB_BEND, CP_MASK FB, VB_MASK FB) & Mode 0 STATE Zone 2 Parity
+        {
+            const bool whFbCpVb[10] = {true, false, true, false, true, false, false, false, false, true};
+            ChainEditorSession s;
+            s.begin(defR, whFbCpVb, false, false, 2, 0.0f, 0.0f, 0.0f);
+            assert(s.draftFbUsesHubPitchTaps());
+            assert(s.draftHasAnyHubCompanion());
+            assert(s.isSubTabRelevantInDraft(2, ChainSubTabKind::FB_BEND));
+            assert(s.isRawZoneAvailableInDraft(ChainSubTabKind::CP_MASK, VoiceMaskBits::FB));
+            assert(s.isRawZoneAvailableInDraft(ChainSubTabKind::VB_MASK, VoiceMaskBits::FB - 1));
+
+            // External Feedback tap (CLEAN_DRY) ignores fbPitchIn -> hides FB_BEND, CP/VB FB bits & WH Lock
+            s.draftRouting.fbSource = static_cast<uint8_t>(FeedbackSourceTap::CLEAN_DRY);
+            assert(!s.draftFbUsesHubPitchTaps());
+            assert(!s.draftHasAnyHubCompanion());
+            assert(!s.isSubTabRelevantInDraft(2, ChainSubTabKind::FB_BEND));
+            assert(!s.isRawZoneAvailableInDraft(ChainSubTabKind::CP_MASK, VoiceMaskBits::FB));
+            assert(!s.isRawZoneAvailableInDraft(ChainSubTabKind::VB_MASK, VoiceMaskBits::FB - 1));
+            assert(!s.isRawZoneAvailableInDraft(ChainSubTabKind::WH_BEND, 2));
+
+            // MonoPoly mode also sets w5=0 -> hides FB_BEND & clears draftFxEnabled[0] cleanly
+            s.draftRouting.fbSource = static_cast<uint8_t>(FeedbackSourceTap::PITCH_HUB);
+            s.selectEffect(0, 0.0f);
+            s.applyZoneIndex(ChainSubTabKind::STATE, 2u);
+            assert(s.draftMonoPoly && !s.draftFxEnabled[0]);
+            assert(s.getZoneIndexForState(ChainSubTabKind::STATE, s.draftRouting, s.draftFxEnabled, s.draftMonoPoly) == 2u);
+            assert(!s.draftFbUsesHubPitchTaps());
+            assert(!s.isSubTabRelevantInDraft(2, ChainSubTabKind::FB_BEND));
+        }
+
         // Every mode's sub-tabs round-trip all zones cleanly across all 13 CCs
         const bool allOn[10] = {true, true, true, true, true, true, true, true, true, true};
         sess.begin(defR, allOn, false, true, 0, 0.0f);

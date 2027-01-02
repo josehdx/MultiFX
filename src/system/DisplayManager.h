@@ -124,11 +124,11 @@ private:
             0x263B, // 1 FZ: Ice Cyan
             0xFB88, // 2 FB: Coral Orange
             0xBA59, // 3 HR: Orchid Purple
-            0xFDB6, // 4 CP: Warm Amber
+            0x65CD, // 4 CP: Emerald Green (matches MultiFxRegistry)
             0xEA0F, // 5 SY: Magenta-Pink
             0x7C39, // 6 PD: Soft Indigo
             0x453F, // 7 CH: Sky Blue
-            0x65CD, // 8 SW: Emerald Green
+            0xFDB6, // 8 SW: Warm Amber (matches MultiFxRegistry)
             0x9E6C  // 9 VB: Lime Green
         };
         return (mode >= 0 && mode < 10) ? kAccents[mode] : TFT_CYAN;
@@ -330,11 +330,14 @@ private:
 
         int16_t firstLaneY = layout.laneY[0];
         int16_t lastLaneY = layout.laneY[0];
+        const bool lane0Vocoder = sess.draftMonoPoly && (sess.liveMonoAlgo == 4);
+        const bool lane3FbPitch = sess.draftFbUsesHubPitchTaps();
         for (int ln = 0; ln < 4; ++ln) {
             if (!laneHasNodes[ln]) continue;
             lastLaneY = layout.laneY[ln];
             spr.drawFastHLine(lanesWireX0, layout.laneY[ln], hubRightRailX - lanesWireX0, kLaneCols[ln]);
-            if (vibOn && (vibMask & kLaneVibBit[ln]) != 0) {
+            const bool laneVibOk = (ln == 0) ? !lane0Vocoder : ((ln == 3) ? lane3FbPitch : true);
+            if (vibOn && laneVibOk && (vibMask & kLaneVibBit[ln]) != 0) {
                 spr.fillCircle(lanesWireX0 + 2, layout.laneY[ln], 2, 0x9E6C);
             }
         }
@@ -343,8 +346,7 @@ private:
         }
 
         // Lower Parallel / Drone / Dry bypass rail (y = 83)
-        const float dryLvl = sess.draftMonoPoly ? (1.0f - d.paramVals[4]) : d.paramVals[0];
-        const bool dryAudible = (d.activeMode == 0) ? (dryLvl > 0.02f) : true;
+        const bool dryAudible = sess.isDryActiveInDraft();
         if (layout.hasLowerLane || dryAudible) {
             const uint16_t lowCol = layout.hasLowerLane ? 0x263B : 0x2589;
             const int16_t lx0 = layout.hubX - 4;

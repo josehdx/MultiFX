@@ -1,5 +1,9 @@
 # MultiFX Firmware — Changelog
 
+## [1.0.15] — 2027-01-02
+### Changed
+- Automated pre-commit firmware bump covering `AI_SNAPSHOT.md`, `src/core/ChainEditorUI.h`, `src/core/SystemActions.h`, `src/dsp/AudioPipeline.h`, `src/dsp/effects/FX_Pad.h`, `src/system/DisplayManager.h` (+1 more).
+
 ## [1.0.14] — 2027-01-02
 ### Changed
 - Automated pre-commit firmware bump covering `AI_SNAPSHOT.md`, `src/control/InputManager.h`, `src/control/MidiHandler.h`, `src/control/MidiRouter.h`, `src/core/ChainEditorUI.h`, `src/core/RoutingConfig.h` (+9 more).

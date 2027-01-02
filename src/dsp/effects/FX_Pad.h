@@ -11,26 +11,35 @@ public:
             inSample *= padEnv;
         }
     }
-    
+
+    // Isolated Dual-Tank All-Pass Diffuser (2 x 512 samples inside 1024-float diffuserBuf):
+    //   - Tank A [0..511]   : Dedicated to Pad (padFilterOut)
+    //   - Tank B [512..1023]: Dedicated to Aux port (Chorus w3Buf, Par SY synthParBuf, or FB fbOutBuf)
+    // Preserves unit all-pass gain on each bus without cross-bleed across polarity flips,
+    // Ambient Swell gates, Post-Pad Synth, or Isolated Freeze Drones.
     static inline void processDiffuser(bool chorusActive, bool padActive, float padOut, float diffInBase, float* diffuserBuf, int& diffuserIdx, float& w3Out, float& padFilterOut) __attribute__((always_inline)) {
-        float diffIn = diffInBase + padOut;
-        float diffOut = diffuserBuf ? diffuserBuf[diffuserIdx] : 0.0f;
-        float diffNext = DSPEngine::AntiDenormal(diffIn + 0.6f * diffOut);
-        if(diffuserBuf) diffuserBuf[diffuserIdx] = diffNext;
-        float diffFinal = DSPEngine::AntiDenormal(diffOut - 0.6f * diffNext);
-        diffuserIdx = (diffuserIdx + 1) & 1023;
-        
-        if(chorusActive && padActive) {
-            w3Out = diffFinal * 0.5f;
-            padFilterOut = diffFinal * 0.5f;
-        } else if(chorusActive) {
-            w3Out = diffFinal;
-            padFilterOut = padOut;
-        } else if(padActive) {
-            w3Out = 0.0f;
-            padFilterOut = diffFinal;
+        const int idx = diffuserIdx & 511;
+        diffuserIdx = (idx + 1) & 511;
+
+        if (padActive) {
+            const float pdDelay = diffuserBuf ? diffuserBuf[idx] : 0.0f;
+            const float pdNext = DSPEngine::AntiDenormal(padOut + 0.6f * pdDelay);
+            if (diffuserBuf) diffuserBuf[idx] = pdNext;
+            padFilterOut = DSPEngine::AntiDenormal(pdDelay - 0.6f * pdNext);
         } else {
+            if (diffuserBuf) diffuserBuf[idx] = 0.0f;
             padFilterOut = padOut;
+        }
+
+        const int auxIdx = 512 + idx;
+        if (chorusActive) {
+            const float auxDelay = diffuserBuf ? diffuserBuf[auxIdx] : 0.0f;
+            const float auxNext = DSPEngine::AntiDenormal(diffInBase + 0.6f * auxDelay);
+            if (diffuserBuf) diffuserBuf[auxIdx] = auxNext;
+            w3Out = DSPEngine::AntiDenormal(auxDelay - 0.6f * auxNext);
+        } else {
+            if (diffuserBuf) diffuserBuf[auxIdx] = 0.0f;
+            w3Out = 0.0f;
         }
     }
 };

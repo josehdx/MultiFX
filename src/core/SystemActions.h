@@ -282,7 +282,7 @@ inline void enterChainEditMode() {
         const bool liveMono = isMonoPolyActive.load(std::memory_order_acquire);
         const float polyDry = fxParams[0][0];
         const float monoDry = 1.0f - fxParams[0][4];
-        chainEditSession.begin(activeFxRouting, liveFx, liveMono, isVolumeMode, curMode, potNorm, polyDry, monoDry);
+        chainEditSession.begin(activeFxRouting, liveFx, liveMono, isVolumeMode, curMode, potNorm, polyDry, monoDry, monoPolyAlgo.load(std::memory_order_relaxed));
         draftFxRouting = chainEditSession.draftRouting;
         chainEditSlot = modeToChainSlot(chainEditSession.cursorMode);
     }

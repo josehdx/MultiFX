@@ -4,13 +4,14 @@
 
 - **Repository:** `MultiFX`
 - **Detected Stack:** `Arduino / PlatformIO` (`arduino`)
-- **Tracked/Text Files Scanned:** `61` files (549.2 KB excluding build/cache/binary/secrets)
+- **Tracked/Text Files Scanned:** `61` files (552.4 KB excluding build/cache/binary/secrets)
 - **Top File Types:** `.h` (42), `.md` (7), `(no ext)` (5), `.csv` (2), `.cpp` (2), `.txt` (1), `.ini` (1), `.yml` (1)
 
 ## Git Status, Recent Commits & Redacted Env
 ```
 
 -- git log -n 8 --oneline --
+f1017ef sync
 5b7a376 sync
 8ec8c2f sync
 c255539 sync
@@ -18,7 +19,6 @@ bfd9e73 syn
 c94de7e sync
 fa325ec sync
 a6d8f1e sync
-9b0f1cd sync
 ```
 
 ## Project File Tree (Filtered)
@@ -28,7 +28,7 @@ a6d8f1e sync
   .snapshotignore                                                   255 bytes
   AGENTS.md                                                        2725 bytes
   AUDIT_RULES.md                                                  17230 bytes
-  CHANGELOG.md                                                     3558 bytes
+  CHANGELOG.md                                                     3815 bytes
   CLAUDE.md                                                        1198 bytes
   GEMINI.md                                                        5715 bytes
   HARDWARE_REF.md                                                 10490 bytes
@@ -47,16 +47,16 @@ a6d8f1e sync
   src/control/MidiHandler.h                                       13495 bytes
   src/control/MidiRouter.h                                         5424 bytes
   src/control/PedalManager.h                                      23212 bytes
-  src/core/ChainEditorUI.h                                        78242 bytes
+  src/core/ChainEditorUI.h                                        79021 bytes
   src/core/RoutingConfig.h                                        40217 bytes
   src/core/SpinlockGuard.h                                          904 bytes
-  src/core/SystemActions.h                                        26611 bytes
+  src/core/SystemActions.h                                        26657 bytes
   src/core/SystemBootloader.h                                      7932 bytes
   src/core/SystemState.cpp                                         7429 bytes
   src/core/SystemState.h                                           8096 bytes
   src/core/main.cpp                                               10122 bytes
   src/dsp/AudioBufferManager.h                                     4560 bytes
-  src/dsp/AudioPipeline.h                                         62746 bytes
+  src/dsp/AudioPipeline.h                                         64081 bytes
   src/dsp/AudioTask.h                                              6459 bytes
   src/dsp/DSPEngine.h                                             13788 bytes
   src/dsp/LUTManager.h                                             5753 bytes
@@ -67,7 +67,7 @@ a6d8f1e sync
   src/dsp/effects/FX_Feedback.h                                    3252 bytes
   src/dsp/effects/FX_Freeze.h                                      3550 bytes
   src/dsp/effects/FX_Harmony.h                                      228 bytes
-  src/dsp/effects/FX_Pad.h                                         1461 bytes
+  src/dsp/effects/FX_Pad.h                                         2102 bytes
   src/dsp/effects/FX_Swell.h                                        560 bytes
   src/dsp/effects/FX_Synth.h                                       1184 bytes
   src/dsp/effects/FX_Vibrato.h                                      780 bytes
@@ -78,7 +78,7 @@ a6d8f1e sync
   src/hardware/I2SManager.h                                        3907 bytes
   src/hardware/PowerManager.h                                      3638 bytes
   src/hardware/USBMscManager.h                                    11760 bytes
-  src/system/DisplayManager.h                                     38609 bytes
+  src/system/DisplayManager.h                                     38808 bytes
   src/system/FirmwareManager.h                                    11811 bytes
   src/system/SerialMonitor.h                                       5724 bytes
   src/system/SettingsManager.h                                     3547 bytes
@@ -283,7 +283,7 @@ a6d8f1e sync
    43: ---
    44: 
    45: ## Firmware Version & Automation Layers
-   46: - **Firmware Release Stamp (`VERSION.txt`):** Canonical SemVer string (`1.0.13`, injected as `-D FW_VERSION` at build time via `scripts/pio_version.py` and auto-bumped on commit via `.githooks/pre-commit` + `scripts/bump_version.py`).
+   46: - **Firmware Release Stamp (`VERSION.txt`):** Canonical SemVer string (`1.0.14`, injected as `-D FW_VERSION` at build time via `scripts/pio_version.py` and auto-bumped on commit via `.githooks/pre-commit` + `scripts/bump_version.py`).
    47: - **Layer 1 — Build, Logged USB-Serial Upload & USB-MSC OTA Deploy (`scripts/upload_fw.sh`, `scripts/deploy_ota.sh`, `.vscode/tasks.json`):** Uploads via USB-Serial (`logs/upload/latest.log`, optional `--monitor` -> `logs/monitor/latest.log`) or stages `firmware.bin <= 4 MB` onto the `ffat` USB MSC drive (`logs/deploy_ota/latest.log`), preserving `nvs`.
    48: - **Layer 2 — Zero-Hardware Build & Static Gate (`scripts/verify_build.sh`):** Verifies `VERSION.txt` sync, Python/Bash syntax, `pio run -e lilygo-t-display-s3`, `compile_commands.json`, and `cppcheck` on `src/`.
    49: - **Layer 3 — Host-Native DSP & MIDI Unit Tests (`pio test -e native`, `test/test_native/test_main.cpp`):** Runs pitch LUT, battery curve, MIDI CC routing, ring-buffer wrap, and `NaN`/`Inf` safety checks natively on macOS.
@@ -410,66 +410,70 @@ a6d8f1e sync
    89: - **Zero-Hallucination Quote Rule:** Any finding whose quoted snippet does not appear verbatim in the cited file is invalid and MUST be dropped before Stage 5 / final reporting.
 ```
 
-### `CHANGELOG.md` (3558 bytes, 58 lines)
+### `CHANGELOG.md` (3815 bytes, 62 lines)
 ```markdown
     1: # MultiFX Firmware — Changelog
     2: 
-    3: ## [1.0.13] — 2027-01-01
+    3: ## [1.0.14] — 2027-01-02
     4: ### Changed
-    5: - Automated pre-commit firmware bump covering `AI_SNAPSHOT.md`, `src/control/InputManager.h`, `src/control/MidiHandler.h`, `src/control/MidiRouter.h`, `src/core/RoutingConfig.h`, `src/core/SystemActions.h` (+9 more).
+    5: - Automated pre-commit firmware bump covering `AI_SNAPSHOT.md`, `src/control/InputManager.h`, `src/control/MidiHandler.h`, `src/control/MidiRouter.h`, `src/core/ChainEditorUI.h`, `src/core/RoutingConfig.h` (+9 more).
     6: 
-    7: ## [1.0.12] — 2027-01-01
+    7: ## [1.0.13] — 2027-01-01
     8: ### Changed
-    9: - Automated pre-commit firmware bump covering `AI_SNAPSHOT.md`, `src/control/InputManager.h`, `src/control/MidiHandler.h`, `src/control/MidiRouter.h`, `src/dsp/AudioPipeline.h`, `src/dsp/DSPEngine.h` (+7 more).
+    9: - Automated pre-commit firmware bump covering `AI_SNAPSHOT.md`, `src/control/InputManager.h`, `src/control/MidiHandler.h`, `src/control/MidiRouter.h`, `src/core/RoutingConfig.h`, `src/core/SystemActions.h` (+9 more).
    10: 
-   11: ## [1.0.11] — 2027-01-01
+   11: ## [1.0.12] — 2027-01-01
    12: ### Changed
-   13: - Automated pre-commit firmware bump covering `.snapshotignore`, `AI_SNAPSHOT.md`, `src/control/InputManager.h`, `src/control/MidiHandler.h`, `src/control/MidiRouter.h`, `src/core/RoutingConfig.h` (+10 more).
+   13: - Automated pre-commit firmware bump covering `AI_SNAPSHOT.md`, `src/control/InputManager.h`, `src/control/MidiHandler.h`, `src/control/MidiRouter.h`, `src/dsp/AudioPipeline.h`, `src/dsp/DSPEngine.h` (+7 more).
    14: 
-   15: ## [1.0.10] — 2026-12-27
+   15: ## [1.0.11] — 2027-01-01
    16: ### Changed
-   17: - Automated pre-commit firmware bump covering `.vscode/settings.json`, `AI_SNAPSHOT.md`, `src/control/Config.h`, `src/control/PedalManager.h`.
+   17: - Automated pre-commit firmware bump covering `.snapshotignore`, `AI_SNAPSHOT.md`, `src/control/InputManager.h`, `src/control/MidiHandler.h`, `src/control/MidiRouter.h`, `src/core/RoutingConfig.h` (+10 more).
    18: 
-   19: ## [1.0.9] — 2026-12-26
+   19: ## [1.0.10] — 2026-12-27
    20: ### Changed
-   21: - Automated pre-commit firmware bump covering `AI_SNAPSHOT.md`, `src/control/AdcDmaSampler.h`, `src/control/Config.h`, `src/control/InputManager.h`, `src/control/PedalManager.h`, `src/core/SystemActions.h` (+2 more).
+   21: - Automated pre-commit firmware bump covering `.vscode/settings.json`, `AI_SNAPSHOT.md`, `src/control/Config.h`, `src/control/PedalManager.h`.
    22: 
-   23: ## [1.0.8] — 2026-12-26
+   23: ## [1.0.9] — 2026-12-26
    24: ### Changed
    25: - Automated pre-commit firmware bump covering `AI_SNAPSHOT.md`, `src/control/AdcDmaSampler.h`, `src/control/Config.h`, `src/control/InputManager.h`, `src/control/PedalManager.h`, `src/core/SystemActions.h` (+2 more).
    26: 
-   27: ## [1.0.7] — 2026-12-17
+   27: ## [1.0.8] — 2026-12-26
    28: ### Changed
-   29: - Automated pre-commit firmware bump covering `AGENTS.md`, `AI_SNAPSHOT.md`, `AUDIT_RULES.md`, `CLAUDE.md`, `GEMINI.md`, `HARDWARE_REF.md` (+4 more).
+   29: - Automated pre-commit firmware bump covering `AI_SNAPSHOT.md`, `src/control/AdcDmaSampler.h`, `src/control/Config.h`, `src/control/InputManager.h`, `src/control/PedalManager.h`, `src/core/SystemActions.h` (+2 more).
    30: 
-   31: ## [1.0.6] — 2026-12-15
+   31: ## [1.0.7] — 2026-12-17
    32: ### Changed
-   33: - Automated pre-commit firmware bump covering `AI_SNAPSHOT.md`, `scripts/__pycache__/bump_version.cpython-314.pyc`, `scripts/__pycache__/hil_soak_test.cpython-314.pyc`, `scripts/__pycache__/pio_version.cpython-314.pyc`, `scripts/__pycache__/verify_kicad_pinmap.cpython-314.pyc`.
+   33: - Automated pre-commit firmware bump covering `AGENTS.md`, `AI_SNAPSHOT.md`, `AUDIT_RULES.md`, `CLAUDE.md`, `GEMINI.md`, `HARDWARE_REF.md` (+4 more).
    34: 
-   35: ## [1.0.5] — 2026-12-14
+   35: ## [1.0.6] — 2026-12-15
    36: ### Changed
-   37: - Automated pre-commit firmware bump covering `AI_SNAPSHOT.md`.
+   37: - Automated pre-commit firmware bump covering `AI_SNAPSHOT.md`, `scripts/__pycache__/bump_version.cpython-314.pyc`, `scripts/__pycache__/hil_soak_test.cpython-314.pyc`, `scripts/__pycache__/pio_version.cpython-314.pyc`, `scripts/__pycache__/verify_kicad_pinmap.cpython-314.pyc`.
    38: 
-   39: ## [1.0.4] — 2026-12-14
+   39: ## [1.0.5] — 2026-12-14
    40: ### Changed
-   41: - Automated pre-commit firmware bump covering `.gitignore`, `build.log`.
+   41: - Automated pre-commit firmware bump covering `AI_SNAPSHOT.md`.
    42: 
-   43: ## [1.0.3] — 2026-12-13
+   43: ## [1.0.4] — 2026-12-14
    44: ### Changed
-   45: - Automated pre-commit firmware bump covering `AUDIT_RULES.md`, `HARDWARE_REF.md`, `build.log`, `src/core/SystemActions.h`, `src/core/SystemBootloader.h`, `src/core/SystemState.cpp` (+7 more).
+   45: - Automated pre-commit firmware bump covering `.gitignore`, `build.log`.
    46: 
-   47: ## [1.0.2] — 2026-12-13
+   47: ## [1.0.3] — 2026-12-13
    48: ### Changed
-   49: - Automated pre-commit firmware bump covering `build.log`, `src/control/MidiHandler.h`, `src/control/MidiRouter.h`, `src/core/SystemActions.h`, `src/core/SystemBootloader.h`, `src/core/SystemState.cpp` (+11 more).
+   49: - Automated pre-commit firmware bump covering `AUDIT_RULES.md`, `HARDWARE_REF.md`, `build.log`, `src/core/SystemActions.h`, `src/core/SystemBootloader.h`, `src/core/SystemState.cpp` (+7 more).
    50: 
-   51: ## [1.0.1] — 2026-12-11
+   51: ## [1.0.2] — 2026-12-13
    52: ### Changed
-   53: - Automated pre-commit firmware bump covering `.gitignore`, `.vscode/tasks.json`, `logs/verify_build/verify_build_20261211_184624.log`, `platformio.ini`, `scripts/__pycache__/bump_version.cpython-314.pyc`, `scripts/__pycache__/hil_soak_test.cpython-314.pyc` (+25 more).
+   53: - Automated pre-commit firmware bump covering `build.log`, `src/control/MidiHandler.h`, `src/control/MidiRouter.h`, `src/core/SystemActions.h`, `src/core/SystemBootloader.h`, `src/core/SystemState.cpp` (+11 more).
    54: 
-   55: ## [1.0.0] — 2026-12-11
-   56: ### Added
-   57: - Canonical `VERSION.txt` release tracking (`-D FW_VERSION` via `scripts/pio_version.py`) and `.githooks/pre-commit` auto-versioning.
-   58: - Five-layer automation suite: USB-MSC OTA deployment (`scripts/deploy_ota.sh`), zero-hardware build/static gate (`scripts/verify_build.sh`), host-native C++ DSP/MIDI unit tests (`test/test_native/test_main.cpp`), HIL USB-MIDI soak & core-dump decoder (`scripts/hil_soak_test.py`, `scripts/decode_coredump.sh`), and KiCad-to-firmware pinout verifier (`scripts/verify_kicad_pinmap.py`).
+   55: ## [1.0.1] — 2026-12-11
+   56: ### Changed
+   57: - Automated pre-commit firmware bump covering `.gitignore`, `.vscode/tasks.json`, `logs/verify_build/verify_build_20261211_184624.log`, `platformio.ini`, `scripts/__pycache__/bump_version.cpython-314.pyc`, `scripts/__pycache__/hil_soak_test.cpython-314.pyc` (+25 more).
+   58: 
+   59: ## [1.0.0] — 2026-12-11
+   60: ### Added
+   61: - Canonical `VERSION.txt` release tracking (`-D FW_VERSION` via `scripts/pio_version.py`) and `.githooks/pre-commit` auto-versioning.
+   62: - Five-layer automation suite: USB-MSC OTA deployment (`scripts/deploy_ota.sh`), zero-hardware build/static gate (`scripts/verify_build.sh`), host-native C++ DSP/MIDI unit tests (`test/test_native/test_main.cpp`), HIL USB-MIDI soak & core-dump decoder (`scripts/hil_soak_test.py`, `scripts/decode_coredump.sh`), and KiCad-to-firmware pinout verifier (`scripts/verify_kicad_pinmap.py`).
 ```
 
 ### `CLAUDE.md` (1198 bytes, 16 lines)
@@ -1577,7 +1581,7 @@ a6d8f1e sync
   671: };
 ```
 
-### `src/core/ChainEditorUI.h` (78242 bytes, 1855 lines)
+### `src/core/ChainEditorUI.h` (79021 bytes, 1875 lines)
 ```cpp
     1: #pragma once
     2: 
@@ -1696,69 +1700,69 @@ a6d8f1e sync
   115:   WH_SPLIT,
   116:   WH_PHASE,
   117:   EXIT_TARGET
-  ... (1675 middle lines omitted in --sliced mode) ...
- 1793:     const int16_t drvStepY  = 16;
- 1794:     for (uint8_t i = 0; i < nDrv && out.nodeCount < 28u; ++i) {
- 1795:       BlueprintNodeBox b = {};
- 1796:       b.x = 94;
- 1797:       b.y = static_cast<int16_t>(drvStartY + static_cast<int16_t>(i) * drvStepY);
- 1798:       b.w = 18;
- 1799:       b.h = 11;
- 1800:       b.modeIndex = driverStack[i].mode;
- 1801:       b.zone = BlueprintZone::HUB_DRIVER;
- 1802:       b.isGhost = false;
- 1803:       b.isFocused = (static_cast<uint8_t>(b.modeIndex) == sess.cursorMode);
- 1804:       b.isModified = sess.isModeModified(static_cast<uint8_t>(b.modeIndex));
- 1805:       b.isEnabledInDraft = sess.isEffectVisibleInDraft(b.modeIndex);
- 1806:       snprintf(b.label, sizeof(b.label), "%s", driverStack[i].label);
- 1807:       out.nodes[out.nodeCount++] = b;
- 1808:     }
- 1809: 
- 1810:     int16_t lanesX0 = 119;
- 1811:     if (nHubSw > 0u) {
- 1812:       placeHorizontalRow(out, sess, BlueprintZone::HUB_SWELL, 116, 132, 45, 11, 16, 12, hubSwItems, nHubSw);
- 1813:       lanesX0 = 138;
- 1814:     }
- 1815:     static constexpr BlueprintZone kLaneZones[4] = {
- 1816:         BlueprintZone::HUB_LANE_W1, BlueprintZone::HUB_LANE_W2,
- 1817:         BlueprintZone::HUB_LANE_W3, BlueprintZone::HUB_LANE_FB};
- 1818:     for (int ln = 0; ln < 4; ++ln) {
- 1819:       placeHorizontalRow(out, sess, kLaneZones[ln], lanesX0, 223, out.laneY[ln], 10, 19, 12, laneItems[ln], nLane[ln]);
- 1820:     }
- 1821: 
- 1822:     out.hasLowerLane = (nLower > 0u);
- 1823:     if (out.hasLowerLane) {
- 1824:       placeHorizontalRow(out, sess, BlueprintZone::LOWER_BYPASS, 91, 227, out.lowerLaneY, 11, 21, 13, lowerItems, nLower);
- 1825:     }
- 1826: 
- 1827:     PendingSlotItem masterSeq[6] = {};
- 1828:     uint8_t nMst = 0;
- 1829:     for (uint8_t i = 0; i < nPostPreSum && nMst < 6u; ++i) masterSeq[nMst++] = postPreSum[i];
- 1830:     if (nMst < 6u) masterSeq[nMst++] = {-1, false, "MX"};
- 1831:     for (uint8_t i = 0; i < nPostAfterSum && nMst < 6u; ++i) masterSeq[nMst++] = postAfterSum[i];
- 1832:     if (sess.liveVolumeMode && nMst < 6u) masterSeq[nMst++] = {-1, false, "VL"};
- 1833: 
- 1834:     placeHorizontalRow(out, sess, BlueprintZone::POST_MIX_MASTER, 229, 296, 39, 11, 19, 12, masterSeq, nMst);
- 1835: 
- 1836:     if (out.nodeCount < 28u) {
- 1837:       BlueprintNodeBox outBox = {298, 34, 20, 11, -1, BlueprintZone::ENDPOINT, false, false, false, true, "OUT"};
- 1838:       out.nodes[out.nodeCount++] = outBox;
- 1839:     }
- 1840: 
- 1841:     PendingSlotItem trayItems[10] = {};
- 1842:     uint8_t nTray = 0;
- 1843:     if (!sess.isEffectVisibleInDraft(0)) {
- 1844:       trayItems[nTray++] = {0, false, "WH"};
+  ... (1695 middle lines omitted in --sliced mode) ...
+ 1813:     const int16_t drvStepY  = 16;
+ 1814:     for (uint8_t i = 0; i < nDrv && out.nodeCount < 28u; ++i) {
+ 1815:       BlueprintNodeBox b = {};
+ 1816:       b.x = 94;
+ 1817:       b.y = static_cast<int16_t>(drvStartY + static_cast<int16_t>(i) * drvStepY);
+ 1818:       b.w = 18;
+ 1819:       b.h = 11;
+ 1820:       b.modeIndex = driverStack[i].mode;
+ 1821:       b.zone = BlueprintZone::HUB_DRIVER;
+ 1822:       b.isGhost = false;
+ 1823:       b.isFocused = (static_cast<uint8_t>(b.modeIndex) == sess.cursorMode);
+ 1824:       b.isModified = sess.isModeModified(static_cast<uint8_t>(b.modeIndex));
+ 1825:       b.isEnabledInDraft = sess.isEffectVisibleInDraft(b.modeIndex);
+ 1826:       snprintf(b.label, sizeof(b.label), "%s", driverStack[i].label);
+ 1827:       out.nodes[out.nodeCount++] = b;
+ 1828:     }
+ 1829: 
+ 1830:     int16_t lanesX0 = 119;
+ 1831:     if (nHubSw > 0u) {
+ 1832:       placeHorizontalRow(out, sess, BlueprintZone::HUB_SWELL, 116, 132, 45, 11, 16, 12, hubSwItems, nHubSw);
+ 1833:       lanesX0 = 138;
+ 1834:     }
+ 1835:     static constexpr BlueprintZone kLaneZones[4] = {
+ 1836:         BlueprintZone::HUB_LANE_W1, BlueprintZone::HUB_LANE_W2,
+ 1837:         BlueprintZone::HUB_LANE_W3, BlueprintZone::HUB_LANE_FB};
+ 1838:     for (int ln = 0; ln < 4; ++ln) {
+ 1839:       placeHorizontalRow(out, sess, kLaneZones[ln], lanesX0, 223, out.laneY[ln], 10, 19, 12, laneItems[ln], nLane[ln]);
+ 1840:     }
+ 1841: 
+ 1842:     out.hasLowerLane = (nLower > 0u);
+ 1843:     if (out.hasLowerLane) {
+ 1844:       placeHorizontalRow(out, sess, BlueprintZone::LOWER_BYPASS, 91, 227, out.lowerLaneY, 11, 21, 13, lowerItems, nLower);
  1845:     }
- 1846:     for (int i = 0; i < 9; ++i) {
- 1847:       const uint8_t m = kAddTrayOrder[i];
- 1848:       if (!sess.isEffectVisibleInDraft(m)) {
- 1849:         trayItems[nTray++] = {static_cast<int8_t>(m), false, shortBadgeForMode(m, false)};
- 1850:       }
- 1851:     }
- 1852:     placeHorizontalRow(out, sess, BlueprintZone::ADD_TRAY, 36, 316, 100, 11, 24, 18, trayItems, nTray, true);
- 1853:   }
- 1854: 
- 1855: } // namespace ChainBlueprintBuilder
+ 1846: 
+ 1847:     PendingSlotItem masterSeq[6] = {};
+ 1848:     uint8_t nMst = 0;
+ 1849:     for (uint8_t i = 0; i < nPostPreSum && nMst < 6u; ++i) masterSeq[nMst++] = postPreSum[i];
+ 1850:     if (nMst < 6u) masterSeq[nMst++] = {-1, false, "MX"};
+ 1851:     for (uint8_t i = 0; i < nPostAfterSum && nMst < 6u; ++i) masterSeq[nMst++] = postAfterSum[i];
+ 1852:     if (sess.liveVolumeMode && nMst < 6u) masterSeq[nMst++] = {-1, false, "VL"};
+ 1853: 
+ 1854:     placeHorizontalRow(out, sess, BlueprintZone::POST_MIX_MASTER, 229, 296, 39, 11, 19, 12, masterSeq, nMst);
+ 1855: 
+ 1856:     if (out.nodeCount < 28u) {
+ 1857:       BlueprintNodeBox outBox = {298, 34, 20, 11, -1, BlueprintZone::ENDPOINT, false, false, false, true, "OUT"};
+ 1858:       out.nodes[out.nodeCount++] = outBox;
+ 1859:     }
+ 1860: 
+ 1861:     PendingSlotItem trayItems[10] = {};
+ 1862:     uint8_t nTray = 0;
+ 1863:     if (!sess.isEffectVisibleInDraft(0)) {
+ 1864:       trayItems[nTray++] = {0, false, "WH"};
+ 1865:     }
+ 1866:     for (int i = 0; i < 9; ++i) {
+ 1867:       const uint8_t m = kAddTrayOrder[i];
+ 1868:       if (!sess.isEffectVisibleInDraft(m)) {
+ 1869:         trayItems[nTray++] = {static_cast<int8_t>(m), false, shortBadgeForMode(m, false)};
+ 1870:       }
+ 1871:     }
+ 1872:     placeHorizontalRow(out, sess, BlueprintZone::ADD_TRAY, 36, 316, 100, 11, 24, 18, trayItems, nTray, true);
+ 1873:   }
+ 1874: 
+ 1875: } // namespace ChainBlueprintBuilder
 ```
 

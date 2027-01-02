@@ -16,12 +16,12 @@
 class AudioPipeline {
 private:
     static inline float input_dc_offset = 0.0f, synthEnv = 0.0f, synthFilter = 0.0f, synthBandpass = 0.0f, padEnv = 0.0f, inputEnvelope = 0.0f, feedbackFilterVar = 0.0f, smoothedVolGain = 1.0f, currentPitch = 1.0f, fbOutNode = 0.0f, smoothed_delay_samples = 0.0f, dampState = 0.0f, wowState = 0.0f;
-    static inline float postFreezeEnv = 0.0f, postSwellGain = 0.0f, envHpLp = 0.0f, smoothedExpWah = 0.5f, lastVibLfoOffset = 0.0f;
+    static inline float postFreezeEnv = 0.0f, postSwellGain = 0.0f, envHpLp = 0.0f, monoW1Lp = 0.0f, smoothedExpWah = 0.5f, lastVibLfoOffset = 0.0f;
     static inline uint32_t wowRng = 123456789;
     static inline uint32_t tap_w3_lo_1 = 0, tap_w3_lo_2 = 2048u << 16;
     static inline uint32_t tap_w4_lo_1 = 0, tap_w4_lo_2 = 2048u << 16;
     static inline uint32_t tap_w5_lo_1 = 0, tap_w5_lo_2 = 2048u << 16;
-    static inline bool wasFeedbackActive = false;
+    static inline bool wasFeedbackActive = false, wasDiffuserPad = false, wasDiffuserAux = false;
     static inline int freezeWriteIdxVar = 0, freezePlayCounterVar = 0, freezeStartIdxVar = 0, activeFreezeLength = 96000;
     static inline float c_fx[10][5] = {0.0f};
     static inline int c_lat = 0, c_act = 0;
@@ -29,6 +29,7 @@ private:
     alignas(64) static inline float synthParBuf[HOP_SIZE] = {0.0f};
     alignas(64) static inline float padMixTapBuf[HOP_SIZE] = {0.0f};
     alignas(64) static inline float lowBandBuf[HOP_SIZE] = {0.0f};
+    alignas(64) static inline float w1LowBuf[HOP_SIZE] = {0.0f};
     alignas(64) static inline float postEnvBuf[HOP_SIZE] = {0.0f};
     static inline bool c_w = true, c_fz = false, c_fb = false, c_hr = false, c_cp = false, c_sy = false, c_pd = false, c_ch = false, c_sw = false, c_vb = false;
     static inline float c_vg = 1.0f;
@@ -55,7 +56,7 @@ public:
     static inline __attribute__((always_inline)) void handlePanicReset() {
         memset(activeDmaReadBuf, 0, HOP_SIZE * sizeof(int16_t)); memset(activeDmaWriteBuf, 0, HOP_SIZE * sizeof(int16_t));
         memset(fbDelayBuffer, 0, FB_BUFFER_SIZE * sizeof(int16_t));
-        synthEnv=0.0f; synthFilter=0.0f; synthBandpass=0.0f; padEnv=0.0f; inputEnvelope=0.0f; postFreezeEnv=0.0f; postSwellGain=0.0f; envHpLp=0.0f; smoothedExpWah=0.5f; lastVibLfoOffset=0.0f; feedbackFilterVar=0.0f; currentPitch=1.0f; freezeWriteIdxVar=0; freezePlayCounterVar=0; freezeStartIdxVar=0; activeFreezeLength=currentSampleRate.load(std::memory_order_acquire); fbDelayWriteIdx=0; apfNeedsClear=true; freezeRamp=0.0f; feedbackRamp=0.0f; vibratoLfoPhase=0.0f; chorusLfoPhase=0.0f; feedbackLfoPhase=0.0f; dampState=0.0f; wowState=0.0f; diffuserIdx=0; if(diffuserBuf) memset(diffuserBuf, 0, 1024*sizeof(float));
+        synthEnv=0.0f; synthFilter=0.0f; synthBandpass=0.0f; padEnv=0.0f; inputEnvelope=0.0f; postFreezeEnv=0.0f; postSwellGain=0.0f; envHpLp=0.0f; monoW1Lp=0.0f; wasDiffuserPad=false; wasDiffuserAux=false; smoothedExpWah=0.5f; lastVibLfoOffset=0.0f; feedbackFilterVar=0.0f; currentPitch=1.0f; freezeWriteIdxVar=0; freezePlayCounterVar=0; freezeStartIdxVar=0; activeFreezeLength=currentSampleRate.load(std::memory_order_acquire); fbDelayWriteIdx=0; apfNeedsClear=true; freezeRamp=0.0f; feedbackRamp=0.0f; vibratoLfoPhase=0.0f; chorusLfoPhase=0.0f; feedbackLfoPhase=0.0f; dampState=0.0f; wowState=0.0f; diffuserIdx=0; if(diffuserBuf) memset(diffuserBuf, 0, 1024*sizeof(float));
         cross_lp1 = 0.0f; cross_lp2 = 0.0f;
         tap_w1_lo_1=0; tap_w1_lo_2=2048<<16; tap_w1_hi_1=0; tap_w1_hi_2=256<<16;
         tap_w2_lo_1=0; tap_w2_lo_2=2048<<16; tap_w2_hi_1=0; tap_w2_hi_2=256<<16;
@@ -68,7 +69,7 @@ public:
     static inline __attribute__((always_inline)) void handleGlobalReset() {
         memset(activeDmaReadBuf, 0, HOP_SIZE * sizeof(int16_t)); memset(activeDmaWriteBuf, 0, HOP_SIZE * sizeof(int16_t));
         memset(fbDelayBuffer, 0, FB_BUFFER_SIZE * sizeof(int16_t));
-        synthEnv=0.0f; synthFilter=0.0f; synthBandpass=0.0f; padEnv=0.0f; inputEnvelope=0.0f; postFreezeEnv=0.0f; postSwellGain=0.0f; envHpLp=0.0f; smoothedExpWah=0.5f; lastVibLfoOffset=0.0f; feedbackFilterVar=0.0f; smoothedVolGain=volumePedalGain; currentPitch=1.0f; freezeWriteIdxVar=0; freezePlayCounterVar=0; freezeStartIdxVar=0; activeFreezeLength=currentSampleRate.load(std::memory_order_acquire); fbDelayWriteIdx=0; writeIndex=0; sramWriteIdx=0; apfNeedsClear=true; input_dc_offset=0.0f; ui_audio_level.store(0.0f, std::memory_order_release); ui_output_level.store(0.0f, std::memory_order_release); freezeRamp=0.0f; feedbackRamp=0.0f; vibratoLfoPhase=0.0f; chorusLfoPhase=0.0f; feedbackLfoPhase=0.0f; dampState=0.0f; wowState=0.0f; diffuserIdx=0; if(diffuserBuf) memset(diffuserBuf, 0, 1024*sizeof(float));
+        synthEnv=0.0f; synthFilter=0.0f; synthBandpass=0.0f; padEnv=0.0f; inputEnvelope=0.0f; postFreezeEnv=0.0f; postSwellGain=0.0f; envHpLp=0.0f; monoW1Lp=0.0f; wasDiffuserPad=false; wasDiffuserAux=false; smoothedExpWah=0.5f; lastVibLfoOffset=0.0f; feedbackFilterVar=0.0f; smoothedVolGain=volumePedalGain; currentPitch=1.0f; freezeWriteIdxVar=0; freezePlayCounterVar=0; freezeStartIdxVar=0; activeFreezeLength=currentSampleRate.load(std::memory_order_acquire); fbDelayWriteIdx=0; writeIndex=0; sramWriteIdx=0; apfNeedsClear=true; input_dc_offset=0.0f; ui_audio_level.store(0.0f, std::memory_order_release); ui_output_level.store(0.0f, std::memory_order_release); freezeRamp=0.0f; feedbackRamp=0.0f; vibratoLfoPhase=0.0f; chorusLfoPhase=0.0f; feedbackLfoPhase=0.0f; dampState=0.0f; wowState=0.0f; diffuserIdx=0; if(diffuserBuf) memset(diffuserBuf, 0, 1024*sizeof(float));
         cross_lp1 = 0.0f; cross_lp2 = 0.0f;
         tap_w1_lo_1=0; tap_w1_lo_2=2048<<16; tap_w1_hi_1=0; tap_w1_hi_2=256<<16;
         tap_w2_lo_1=0; tap_w2_lo_2=2048<<16; tap_w2_hi_1=0; tap_w2_hi_2=256<<16;
@@ -84,7 +85,8 @@ public:
         static float smoothedBusScale = 1.0f;
         if (__builtin_expect(routingFilterResetRequested.exchange(false, std::memory_order_acq_rel), 0)) {
             synthEnv = 0.0f; synthFilter = 0.0f; synthBandpass = 0.0f;
-            postFreezeEnv = 0.0f; postSwellGain = 0.0f; envHpLp = 0.0f;
+            postFreezeEnv = 0.0f; postSwellGain = 0.0f; envHpLp = 0.0f; monoW1Lp = 0.0f;
+            wasDiffuserPad = false; wasDiffuserAux = false;
             smoothedExpWah = 0.5f; lastVibLfoOffset = 0.0f;
             smoothedBusScale = 1.0f;
             padEnv = 0.0f; padVectorFilter.reset(); lastPadCutoff = -1.0f;
@@ -530,6 +532,8 @@ public:
                     c_fx[0][3],
                     c_fx[0][4]
                 );
+                monoW1Lp = DSPEngine::AntiDenormal(monoW1Lp + cross_alpha * (w1Buf[i] - monoW1Lp));
+                w1LowBuf[i] = monoW1Lp;
                 w4 = w1Buf[i];
                 w5 = 0.0f;
             } else {
@@ -549,8 +553,16 @@ public:
                 }
                 float rawW1Lo = 0.0f;
                 float rawW1Hi = 0.0f;
-                if (whBand != DualBandMode::HIGH_BAND) {
-                    rawW1Lo = DSPEngine::processDualPitchTap_SIMD(tap_w1_lo_1, tap_w1_lo_2, sramPitchLow, sramWriteIdx, maskLow, hannMultLow, LUTManager::hannLUT, LUTManager::pitchSincLUT);
+                const bool needPadW1Low = padActive && splitLowDronePad &&
+                    (route.padSource == static_cast<uint8_t>(PadSourceTap::WHAMMY_W1));
+                if (whBand != DualBandMode::HIGH_BAND || needPadW1Low) {
+                    const float shiftedW1Lo = DSPEngine::processDualPitchTap_SIMD(tap_w1_lo_1, tap_w1_lo_2, sramPitchLow, sramWriteIdx, maskLow, hannMultLow, LUTManager::hannLUT, LUTManager::pitchSincLUT);
+                    w1LowBuf[i] = shiftedW1Lo;
+                    if (whBand != DualBandMode::HIGH_BAND) {
+                        rawW1Lo = shiftedW1Lo;
+                    }
+                } else {
+                    w1LowBuf[i] = 0.0f;
                 }
                 if (whBand != DualBandMode::LOW_BAND) {
                     rawW1Hi = DSPEngine::processDualPitchTap_SIMD(tap_w1_hi_1, tap_w1_hi_2, sramPitchHigh, sramWriteIdx, maskHigh, hannMultHigh, LUTManager::hannLUT, LUTManager::pitchSincLUT);
@@ -734,7 +746,7 @@ public:
                 }
                 case PadSourceTap::WHAMMY_W1:
                 default:
-                    padSrcBuf = splitLowDronePad ? lowBandBuf : w1Buf;
+                    padSrcBuf = splitLowDronePad ? w1LowBuf : w1Buf;
                     break;
             }
             padVectorFilter.process(padSrcBuf, padFilterBuf, framesRead);
@@ -759,6 +771,16 @@ public:
         const bool diffuserShareParSy   = !diffuserChorusActive && (diffShareMode == DiffuserShareMode::PAR_SYNTH) && synthActive && synthIsParallel && !synthParallelPad;
         const bool diffuserShareFb      = !diffuserChorusActive && (diffShareMode == DiffuserShareMode::FEEDBACK) && (feedbackActive || localFbRamp > 0.0f);
         const bool diffuserAuxActive    = diffuserChorusActive || diffuserShareParSy || diffuserShareFb;
+        if (diffuserBuf) {
+            if (__builtin_expect(diffuserPadActive && !wasDiffuserPad, 0)) {
+                memset(diffuserBuf, 0, 512 * sizeof(float));
+            }
+            if (__builtin_expect(diffuserAuxActive && !wasDiffuserAux, 0)) {
+                memset(diffuserBuf + 512, 0, 512 * sizeof(float));
+            }
+        }
+        wasDiffuserPad = diffuserPadActive;
+        wasDiffuserAux = diffuserAuxActive;
         if (diffuserAuxActive || diffuserPadActive) {
             float dummyOut = 0.0f;
             for (int i = 0; i < framesRead; i++) {

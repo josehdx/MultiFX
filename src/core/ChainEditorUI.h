@@ -127,6 +127,7 @@ struct ChainEditorSession {
   bool liveVolumeMode = false;
   float livePolyDry = 1.0f;
   float liveMonoDry = 1.0f;
+  int liveMonoAlgo = 0;
 
   uint8_t cursorMode = 8;
   uint8_t subTabIdx = 1;
@@ -140,7 +141,8 @@ struct ChainEditorSession {
                     int initialMode,
                     float initialPotNorm = -1.0f,
                     float polyDryLevel = 1.0f,
-                    float monoDryLevel = 1.0f) {
+                    float monoDryLevel = 1.0f,
+                    int currentMonoAlgo = 0) {
     liveRouting = currentRouting;
     sanitizeFxRouting(liveRouting);
     draftRouting = liveRouting;
@@ -153,6 +155,7 @@ struct ChainEditorSession {
     liveVolumeMode = currentVolMode;
     livePolyDry = polyDryLevel;
     liveMonoDry = monoDryLevel;
+    liveMonoAlgo = currentMonoAlgo;
     exitToBle = false;
     const uint8_t m = static_cast<uint8_t>((initialMode >= 0 && initialMode < 10) ? initialMode : 0);
     selectEffect(m, initialPotNorm);
@@ -252,11 +255,26 @@ struct ChainEditorSession {
     return isEffectVisibleInDraft(6) || draftFzIsDrone() || isEffectVisibleInDraft(2);
   }
 
+  // Feedback pitch/bend/Capo/Vibrato (fbPitchIn -> spd5 -> w5) is only consumed
+  // when Feedback taps PITCH_HUB in Poly mode (!draftMonoPoly).
+  inline bool draftShowFeedbackHubPitch() const {
+    return (draftRouting.fbSource == static_cast<uint8_t>(FeedbackSourceTap::PITCH_HUB)) &&
+           !draftMonoPoly;
+  }
+
+  inline bool draftFbUsesHubPitchTaps() const {
+    return isEffectVisibleInDraft(2) && draftShowFeedbackHubPitch();
+  }
+
   inline bool draftHasAnyHubCompanion() const {
-    return isEffectVisibleInDraft(3) || isEffectVisibleInDraft(7) || isEffectVisibleInDraft(2);
+    return isEffectVisibleInDraft(3) || isEffectVisibleInDraft(7) || draftFbUsesHubPitchTaps();
   }
 
   inline bool draftShowExpWah() const {
+    return isEffectVisibleInDraft(5) || isEffectVisibleInDraft(6);
+  }
+
+  inline bool draftShowVibFilterMod() const {
     return isEffectVisibleInDraft(5) || isEffectVisibleInDraft(6);
   }
 
@@ -447,9 +465,9 @@ struct ChainEditorSession {
           return draftHasEnvConsumer();
         }
         return true;
+      case ChainSubTabKind::FB_BEND:
       case ChainSubTabKind::FB_BAND:
-        return draftRouting.fbSource == static_cast<uint8_t>(FeedbackSourceTap::PITCH_HUB) &&
-               !draftMonoPoly;
+        return draftShowFeedbackHubPitch();
       case ChainSubTabKind::DIFF_SHARE:
         if (m == 5u) {
           return draftChorusDiffuserIdle() && draftSyCanUseIdleDiffuser();
@@ -470,7 +488,7 @@ struct ChainEditorSession {
       case ChainSubTabKind::SW_LIM:
         return draftRouting.swellPos == static_cast<uint8_t>(SwellPosition::POST_MIXDOWN);
       case ChainSubTabKind::VB_MOD:
-        return draftShowExpWah() || draftShowVibAntiPhase();
+        return draftShowVibFilterMod() || draftShowVibAntiPhase();
       default:
         return true;
     }
@@ -554,21 +572,23 @@ struct ChainEditorSession {
         if (rawZone == 2u) return fbOn;
         return true;
       case ChainSubTabKind::CP_MASK: {
+        const bool fbPitchOn = draftFbUsesHubPitchTaps();
         if (rawZone == 0u) return true;
         if ((rawZone & VoiceMaskBits::HR) && !hrOn) return false;
         if ((rawZone & VoiceMaskBits::CH) && !chOn) return false;
-        if ((rawZone & VoiceMaskBits::FB) && !fbOn) return false;
+        if ((rawZone & VoiceMaskBits::FB) && !fbPitchOn) return false;
         return true;
       }
       case ChainSubTabKind::VB_MASK: {
+        const bool fbPitchOn = draftFbUsesHubPitchTaps();
         const uint8_t mask = static_cast<uint8_t>(rawZone + 1u);
         if ((mask & VoiceMaskBits::HR) && !hrOn) return false;
         if ((mask & VoiceMaskBits::CH) && !chOn) return false;
-        if ((mask & VoiceMaskBits::FB) && !fbOn) return false;
+        if ((mask & VoiceMaskBits::FB) && !fbPitchOn) return false;
         return true;
       }
       case ChainSubTabKind::VB_MOD:
-        if ((rawZone & 1u) && !draftShowExpWah()) return false;
+        if ((rawZone & 1u) && !draftShowVibFilterMod()) return false;
         if ((rawZone & 2u) && !draftShowVibAntiPhase()) return false;
         return true;
       case ChainSubTabKind::SY_POS: {
@@ -977,8 +997,8 @@ struct ChainEditorSession {
 
   inline void toggleFocusedFxEnabled(float currentPotNorm = -1.0f) {
     if (cursorMode == 0) {
-      draftFxEnabled[0] = true;
       draftMonoPoly = !draftMonoPoly;
+      draftFxEnabled[0] = !draftMonoPoly;
     } else {
       const bool nowOn = !draftFxEnabled[cursorMode];
       draftFxEnabled[cursorMode] = nowOn;
@@ -1012,7 +1032,7 @@ struct ChainEditorSession {
         if (cursorMode == 0) {
           if (zone == 0u)      { draftFxEnabled[0] = false; draftMonoPoly = false; }
           else if (zone == 1u) { draftFxEnabled[0] = true;  draftMonoPoly = false; }
-          else                 { draftFxEnabled[0] = true;  draftMonoPoly = true;  }
+          else                 { draftFxEnabled[0] = false; draftMonoPoly = true;  }
         } else {
           draftFxEnabled[cursorMode % 10] = (zone > 0u);
         }
@@ -1229,8 +1249,8 @@ struct ChainEditorSession {
   inline void toggleEffectFromMidiTarget(int targetEffect, float currentPotNorm = -1.0f) {
     if (targetEffect == 99) {
       cursorMode = 0;
-      draftFxEnabled[0] = true;
       draftMonoPoly = !draftMonoPoly;
+      draftFxEnabled[0] = !draftMonoPoly;
       subTabIdx = 0;
       rearmPickup(currentPotNorm);
       return;
